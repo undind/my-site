@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Box, Button, Flex, Select, Text, TextArea, TextField } from "@radix-ui/themes";
@@ -33,7 +33,6 @@ function ProjectForm({ mode, projectId, initialValues, tags }: Props) {
     setValue,
     setError,
     clearErrors,
-    watch,
     control,
     formState: { errors },
   } = useForm<CreateProjectInput>({
@@ -51,7 +50,7 @@ function ProjectForm({ mode, projectId, initialValues, tags }: Props) {
     },
   });
 
-  const title = watch("title");
+  const title = useWatch({ control, name: "title" });
 
   function handleTitleChange(value: string) {
     if (!slugEdited) {
@@ -104,7 +103,7 @@ function ProjectForm({ mode, projectId, initialValues, tags }: Props) {
           }
         }
 
-        toast.error(result.message ?? "");
+        if (result.message) toast.error(result.message);
       } catch (error) {
         throw error;
       }
@@ -119,16 +118,22 @@ function ProjectForm({ mode, projectId, initialValues, tags }: Props) {
             Status
           </Text>
         </label>
-        <Select.Root size="2" defaultValue="DRAFT" {...register("status")}>
-          <Select.Trigger variant="surface" id="status" />
-          <Select.Content>
-            {statuses?.map((item) => (
-              <Select.Item key={item} value={item}>
-                {item}
-              </Select.Item>
-            ))}
-          </Select.Content>
-        </Select.Root>
+        <Controller
+          name="status"
+          control={control}
+          render={({ field }) => (
+            <Select.Root size="2" value={field.value} onValueChange={field.onChange} disabled={isPending}>
+              <Select.Trigger variant="surface" id="status" />
+              <Select.Content>
+                {statuses?.map((item) => (
+                  <Select.Item key={item} value={item}>
+                    {item}
+                  </Select.Item>
+                ))}
+              </Select.Content>
+            </Select.Root>
+          )}
+        />
         {errors?.status?.message && (
           <Text size="2" color="red" mt="1">
             {errors?.status?.message}

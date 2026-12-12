@@ -16,12 +16,11 @@ type Tag = {
 };
 
 type Props = {
-  initialTags: Tag[];
+  tags: Tag[];
 };
 
-export function ProjectTagsDialog({ initialTags }: Props) {
+export function ProjectTagsDialog({ tags }: Props) {
   const [open, setOpen] = useState(false);
-  const [tags, setTags] = useState(initialTags);
   const [search, setSearch] = useState("");
   const [newName, setNewName] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Tag | null>(null);
@@ -43,18 +42,10 @@ export function ProjectTagsDialog({ initialTags }: Props) {
           return;
         }
 
-        setTags((current) => {
-          if (current.some((tag) => tag.id === result.tag.id)) {
-            return current;
-          }
-
-          return [...current, { ...result.tag, projectCount: 0 }].sort((a, b) => a.name.localeCompare(b.name, "en"));
-        });
-
         setNewName("");
         toast.success("Tag was created");
       } catch {
-        toast.error("Failed to delete the tag.");
+        toast.error("Failed to create the tag.");
       }
     });
   }
@@ -74,7 +65,6 @@ export function ProjectTagsDialog({ initialTags }: Props) {
           return;
         }
 
-        setTags((current) => current.filter((tag) => tag.id !== id));
         setDeleteTarget(null);
         toast.success("Tag was deleted");
       } catch {

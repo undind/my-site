@@ -17,7 +17,8 @@ export function handlePrismaError(error: unknown): never {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     switch (error.code) {
       case "P2002": {
-        const target = error.meta?.target;
+        const adapterError = error.meta?.driverAdapterError as { cause?: { constraint?: { fields?: unknown } } } | undefined;
+        const target = error.meta?.target ?? adapterError?.cause?.constraint?.fields;
         const field = Array.isArray(target) && target.includes("slug") ? "slug" : undefined;
 
         throw new AppError("CONFLICT", "Запись с такими данными уже существует.", field);

@@ -1,7 +1,4 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-
-import { Theme } from "@radix-ui/themes";
 
 import { AppHeader } from "@/app/admin/_components/header";
 import { AppSidebar } from "@/app/admin/_components/sidebar";
@@ -9,12 +6,6 @@ import { SidebarInset, SidebarProvider } from "@/app/admin/_components/ui/sideba
 import { requireAuth } from "@/lib/auth-server";
 
 import "@/app/admin/style.css";
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -25,20 +16,14 @@ export default async function AdminAuthRootLayout({ children }: LayoutProps<"/ad
   await requireAuth();
 
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`}>
-      <body>
-        <Theme>
-          <SidebarProvider>
-            <AppSidebar />
+    <SidebarProvider>
+      <AppSidebar />
 
-            <SidebarInset>
-              <AppHeader />
+      <SidebarInset>
+        <AppHeader />
 
-              <div className="flex flex-1 flex-col gap-4 pt-3">{children}</div>
-            </SidebarInset>
-          </SidebarProvider>
-        </Theme>
-      </body>
-    </html>
+        <div className="flex flex-1 flex-col gap-4 pt-3">{children}</div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

@@ -19,7 +19,7 @@ export default async function Projects() {
         Create project
       </Heading>
 
-      <Form tags={tags} />
+      <Form mode="create" tags={tags} />
     </Container>
   );
 }

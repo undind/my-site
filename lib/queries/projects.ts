@@ -1,8 +1,15 @@
-import { type Prisma } from "@/generated/prisma/client";
-import { handlePrismaError } from "@/lib/db/errors";
+import { Prisma } from "@/generated/prisma/client";
+import { AppError, handlePrismaError } from "@/lib/db/errors";
 import { prisma } from "@/lib/prisma";
 import { type GetProjectsParams } from "@/lib/queries/types";
 import { type CreateProjectInput } from "@/lib/validations/admin/project/create";
+
+export async function getPublishedProject(slug: string) {
+  return prisma.project.findUnique({
+    where: { slug, status: "PUBLISHED" },
+    select: { title: true, shortDescription: true, description: true },
+  });
+}
 
 export async function getProjects({ page = 1, limit = 10, search, status, tags }: GetProjectsParams = {}) {
   const where: Prisma.ProjectWhereInput = {
@@ -63,7 +70,7 @@ export async function createProject(data: CreateProjectInput) {
   try {
     const { tags, ...projectData } = data;
 
-    return prisma.project.create({
+    return await prisma.project.create({
       data: {
         ...projectData,
         tags: {
@@ -98,6 +105,21 @@ export async function updateProject(id: string, input: CreateProjectInput) {
       include: {
         tags: true,
       },
+    });
+  } catch (error) {
+    // P2025 can refer to either the project or a nested tag.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025" && tags.length) {
+      const project = await prisma.project.findUnique({ where: { id }, select: { id: true } });
+      if (project) throw new AppError("INVALID_REFERENCE", "One or more selected tags could not be found.");
+    }
+    handlePrismaError(error);
+  }
+}
+
+export async function deleteProject(id: string) {
+  try {
+    return await prisma.project.delete({
+      where: { id },
     });
   } catch (error) {
     handlePrismaError(error);
@@ -142,7 +164,7 @@ export async function getProjectCounts() {
 
 export async function getProject(id: string) {
   try {
-    return prisma.project.findUnique({
+    return await prisma.project.findUnique({
       where: { id },
       include: {
         tags: {

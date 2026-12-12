@@ -41,7 +41,10 @@ services:
       context: .
       dockerfile: Dockerfile.production
     restart: unless-stopped
-    environment: *db-env
+    environment:
+      <<: *db-env
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?required}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?required}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

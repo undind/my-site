@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import { Box, Container, Flex, Heading, Text } from "@radix-ui/themes";
 
 import { getDictionary } from "@/app/[lang]/dictionaries";
 import { hasLocale } from "@/app/[lang]/locales";
+import { getPublishedProject } from "@/lib/queries/projects";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/projects/[slug]">): Promise<Metadata> {
   const { lang } = await params;
@@ -17,9 +19,24 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/projects/[
 
 export default async function Home({ params }: PageProps<"/[lang]/projects/[slug]">) {
   const { lang, slug } = await params;
-  if (!hasLocale(lang) && !slug) notFound();
+  if (!hasLocale(lang)) notFound();
 
-  console.log(slug);
+  // Keep the original portfolio links available without a database lookup.
+  if (!["1", "2", "3"].includes(slug)) {
+    await connection();
+    const project = await getPublishedProject(slug);
+    if (!project) notFound();
+
+    return (
+      <Container size="4" px="4">
+        <article className="py-32 md:py-42">
+          <Heading as="h1" size="9" mb="5">{project.title}</Heading>
+          <Text as="p" size="5" mb="5">{project.shortDescription}</Text>
+          <Text as="p" className="whitespace-pre-wrap">{project.description}</Text>
+        </article>
+      </Container>
+    );
+  }
 
   return (
     <Flex direction="column">

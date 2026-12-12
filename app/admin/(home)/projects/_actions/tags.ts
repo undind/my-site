@@ -1,6 +1,9 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { Prisma } from "@/generated/prisma/client";
+import { requireAuth } from "@/lib/auth-server";
 import { prisma } from "@/lib/prisma";
 import { generateSlug } from "@/lib/utils/slug";
 import { createTagSchema } from "@/lib/validations/admin/tag";
@@ -18,6 +21,8 @@ export type TagActionResult =
 export async function createTagAction(
   name: string,
 ): Promise<TagActionResult> {
+  await requireAuth();
+
   const parsed = createTagSchema.safeParse({ name });
 
   if (!parsed.success) {
@@ -50,6 +55,7 @@ export async function createTagAction(
       },
     });
 
+    revalidatePath("/admin/projects");
     return { success: true, tag };
   } catch (error) {
     if (
@@ -74,6 +80,8 @@ export async function createTagAction(
 export async function deleteTagAction(
   tagId: string,
 ): Promise<{ success: boolean; message?: string }> {
+  await requireAuth();
+
   if (!tagId || tagId.length > 100) {
     return { success: false, message: "Incorrect value." };
   }
@@ -104,6 +112,7 @@ export async function deleteTagAction(
       where: { id: tagId },
     });
 
+    revalidatePath("/admin/projects");
     return { success: true };
   } catch (error) {
     console.error("deleteTagAction failed:", error);

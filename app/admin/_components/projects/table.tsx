@@ -1,8 +1,9 @@
 import Link from "next/link";
 
-import { Pencil1Icon, TrashIcon } from "@radix-ui/react-icons";
+import { Pencil1Icon } from "@radix-ui/react-icons";
 import { Flex, IconButton, Table } from "@radix-ui/themes";
 
+import { DeleteProjectButton } from "@/app/admin/_components/projects/delete-project-button";
 import { getRouteByKey } from "@/app/admin/constants/routes";
 import { type Project } from "@/generated/prisma/client";
 
@@ -41,9 +42,7 @@ export default function ProjectsTable({ items }: Props) {
                     <Pencil1Icon />
                   </Link>
                 </IconButton>
-                <IconButton color="red" size="1">
-                  <TrashIcon />
-                </IconButton>
+                <DeleteProjectButton projectId={item.id} projectTitle={item.title} />
               </Flex>
             </Table.Cell>
           </Table.Row>

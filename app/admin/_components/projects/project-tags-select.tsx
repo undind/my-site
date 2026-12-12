@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react";
 
 import { ChevronDownIcon, ChevronUpIcon } from "@radix-ui/react-icons";
-import { Box, Button, Checkbox, Popover, Text,TextField } from "@radix-ui/themes";
+import { Box, Button, Checkbox, Popover, Text, TextField } from "@radix-ui/themes";
 
 export type ProjectTagOption = {
   id: string;
   name: string;
+  slug: string;
 };
 
 type Props = {
@@ -27,7 +28,6 @@ export function ProjectTagsSelect({ tags, value, onChange, disabled = false }: P
   }, [tags, search]);
 
   function toggleTag(id: string) {
-    console.log(id)
     onChange(value.includes(id) ? value.filter((selectedId) => selectedId !== id) : [...value, id]);
   }
 
@@ -51,7 +51,11 @@ export function ProjectTagsSelect({ tags, value, onChange, disabled = false }: P
             </label>
           ))}
 
-          {filteredTags.length === 0 && <Text size="2" mt="3" color="gray" as="div">Not found</Text>}
+          {filteredTags.length === 0 && (
+            <Text size="2" mt="3" color="gray" as="div">
+              Not found
+            </Text>
+          )}
         </Box>
       </Popover.Content>
     </Popover.Root>

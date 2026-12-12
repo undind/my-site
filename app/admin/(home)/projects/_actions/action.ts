@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { requireAuth } from "@/lib/auth-server";
 import { AppError } from "@/lib/db/errors";
-import { prisma } from "@/lib/prisma";
-import { createProject, updateProject } from "@/lib/queries/projects";
+import { createProject, deleteProject, updateProject } from "@/lib/queries/projects";
 import { createProjectSchema } from "@/lib/validations/admin/project/create";
 
 export type ProjectActionResult = {
@@ -15,6 +15,8 @@ export type ProjectActionResult = {
 };
 
 export async function createProjectAction(_prevState: ProjectActionResult, formData: FormData): Promise<ProjectActionResult> {
+  await requireAuth();
+
   const raw = {
     title: formData.get("title"),
     slug: formData.get("slug"),
@@ -40,20 +42,23 @@ export async function createProjectAction(_prevState: ProjectActionResult, formD
   try {
     await createProject(parsed.data);
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "P2002") {
-      return {
-        success: false,
-        errors: {
-          slug: ["A project with this slug already exists."],
-        },
-      };
-    }
+    if (error instanceof AppError) {
+      if (error.code === "CONFLICT") {
+        return {
+          success: false,
+          errors: error.field === "slug" ? { slug: ["A project with this slug already exists."] } : undefined,
+          message: error.field === "slug" ? undefined : error.message,
+        };
+      }
 
-    if (error instanceof Error && "code" in error && error.code === "P2025") {
-      return {
-        success: false,
-        message: "One of the selected tags was not found.",
-      };
+      if (error.code === "INVALID_REFERENCE" || error.code === "NOT_FOUND") {
+        return {
+          success: false,
+          errors: {
+            tags: ["One or more of the selected tags could not be found."],
+          },
+        };
+      }
     }
 
     console.error("createProjectAction error:", error);
@@ -70,7 +75,9 @@ export async function createProjectAction(_prevState: ProjectActionResult, formD
 }
 
 export async function updateProjectAction(id: string, formData: FormData): Promise<ProjectActionResult> {
-  if (!id || id.length > 100) {
+  await requireAuth();
+
+  if (typeof id !== "string" || !id || id.length > 100) {
     return {
       success: false,
       message: "Invalid project identifier.",
@@ -100,18 +107,6 @@ export async function updateProjectAction(id: string, formData: FormData): Promi
   }
 
   try {
-    const previous = await prisma.project.findUnique({
-      where: { id },
-      select: { slug: true },
-    });
-
-    if (!previous) {
-      return {
-        success: false,
-        message: "Project not found.",
-      };
-    }
-
     await updateProject(id, parsed.data);
 
     revalidatePath("/admin/projects");
@@ -155,7 +150,9 @@ export async function updateProjectAction(id: string, formData: FormData): Promi
 }
 
 export async function deleteProjectAction(id: string): Promise<ProjectActionResult> {
-  if (!id || typeof id !== "string" || id.length > 100) {
+  await requireAuth();
+
+  if (typeof id !== "string" || !id || id.length > 100) {
     return {
       success: false,
       message: "Invalid project ID.",
@@ -163,36 +160,12 @@ export async function deleteProjectAction(id: string): Promise<ProjectActionResu
   }
 
   try {
-    const project = await prisma.project.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-
-    if (!project) {
+    await deleteProject(id);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "NOT_FOUND") {
       return {
         success: false,
         message: "Project not found.",
-      };
-    }
-
-    await prisma.project.delete({
-      where: { id },
-    });
-
-    revalidatePath("/admin/projects");
-    revalidatePath(`/admin/projects/edit/${project.id}`);
-  } catch (error) {
-    if (error instanceof AppError) {
-      if (error.code === "NOT_FOUND") {
-        return {
-          success: false,
-          message: "Project not found.",
-        };
-      }
-
-      return {
-        success: false,
-        message: error.message,
       };
     }
 
@@ -204,5 +177,8 @@ export async function deleteProjectAction(id: string): Promise<ProjectActionResu
     };
   }
 
-  redirect("/admin/projects");
+  revalidatePath("/admin/projects");
+  revalidatePath(`/admin/projects/edit/${id}`);
+
+  return { success: true };
 }
