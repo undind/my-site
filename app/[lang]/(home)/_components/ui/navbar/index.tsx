@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -36,7 +36,7 @@ export default function NavBar({ lang, dict }: { lang: Locale; dict: NavDict }) 
                 {routes?.map((route) => {
                   const href = `/${lang}${route.href}`;
                   return (
-                    <Link onNavigate={closeMenu} href={href} key={route.href} className={`hover:text-(--color-gold-light) text-[14px] ${currentPath?.includes(href) ? "text-(--color-gold)" : ""}`}>
+                    <Link onNavigate={closeMenu} href={href} key={route.href} className={`text-[14px] hover:text-(--color-gold-light) ${currentPath?.includes(href) ? "text-(--color-gold)" : ""}`}>
                       {"//"} {dict[route.key]}
                     </Link>
                   );
@@ -48,7 +48,9 @@ export default function NavBar({ lang, dict }: { lang: Locale; dict: NavDict }) 
                   <ThemeSwitcher dict={dict} />
                 </Flex>
 
-                <LanguageSwitcher lang={lang} />
+                <Suspense fallback={null}>
+                  <LanguageSwitcher lang={lang} />
+                </Suspense>
 
                 <Flex display={{ initial: "flex", md: "none" }}>
                   <Button color="gray" variant="outline" className="overflow-hidden" aria-label="Menu" aria-expanded={show} onClick={() => setOpenPath(show ? null : currentPath)}>
@@ -74,7 +76,7 @@ export default function NavBar({ lang, dict }: { lang: Locale; dict: NavDict }) 
               {routes?.map((route) => {
                 const href = `/${lang}${route.href}`;
                 return (
-                  <Link onNavigate={closeMenu} href={href} key={route.href} className={`hover:text-(--color-gold-light) text-[14px] ${currentPath == href ? "text-(--color-gold)" : ""}`}>
+                  <Link onNavigate={closeMenu} href={href} key={route.href} className={`text-[14px] hover:text-(--color-gold-light) ${currentPath == href ? "text-(--color-gold)" : ""}`}>
                     {"//"} {dict[route.key]}
                   </Link>
                 );

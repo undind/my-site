@@ -1,6 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 
-export type AppErrorCode = "CONFLICT" | "NOT_FOUND" | "INVALID_REFERENCE" | "DATABASE_ERROR";
+export type AppErrorCode = "CONFLICT" | "NOT_FOUND" | "INVALID_REFERENCE" | "STALE_EDIT" | "DATABASE_ERROR";
 
 export class AppError extends Error {
   constructor(
@@ -19,9 +19,9 @@ export function handlePrismaError(error: unknown): never {
       case "P2002": {
         const adapterError = error.meta?.driverAdapterError as { cause?: { constraint?: { fields?: unknown } } } | undefined;
         const target = error.meta?.target ?? adapterError?.cause?.constraint?.fields;
-        const field = Array.isArray(target) && target.includes("slug") ? "slug" : undefined;
+        const field = Array.isArray(target) && target.includes("slug") ? "slug" : Array.isArray(target) && target.includes("featuredPosition") ? "featuredPosition" : undefined;
 
-        throw new AppError("CONFLICT", "Запись с такими данными уже существует.", field);
+        throw new AppError("CONFLICT", "A record with these values already exists.", field);
       }
 
       case "P2025":

@@ -1,0 +1,61 @@
+.editor {
+  border: 1px solid var(--gray-7);
+  border-radius: var(--radius-3);
+  background: var(--color-panel-solid);
+}
+.editor:focus-within {
+  outline: 2px solid var(--accent-8);
+}
+.editor[data-invalid="true"] {
+  border-color: var(--red-9);
+}
+.editor .content {
+  min-height: 12rem;
+  padding: 1rem;
+  outline: none;
+}
+.content {
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+.content > * + * {
+  margin-top: 1em;
+}
+.content h2,
+.content h3 {
+  font-weight: 650;
+  line-height: 1.3;
+  margin-top: 1.4em;
+}
+.content h2 {
+  font-size: 1.5em;
+}
+.content h3 {
+  font-size: 1.2em;
+}
+.content ul,
+.content ol {
+  padding-inline-start: 1.5em;
+}
+.content ul {
+  list-style: disc;
+}
+.content ol {
+  list-style: decimal;
+}
+.content blockquote {
+  border-inline-start: 3px solid var(--accent-9);
+  padding-inline-start: 1em;
+}
+.content pre,
+.content code {
+  background: var(--gray-a3);
+  border-radius: 4px;
+}
+.content pre {
+  padding: 1em;
+  overflow: auto;
+}
+.content hr {
+  border-color: var(--gray-7);
+}

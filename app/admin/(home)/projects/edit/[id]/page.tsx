@@ -1,11 +1,15 @@
 import { type Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { Container, Heading } from "@radix-ui/themes";
+import { Button, Container, Flex, Heading } from "@radix-ui/themes";
 
 import Form from "@/app/admin/_components/projects/form";
+import { editorContent } from "@/lib/project-content";
+import { getProjectCoverOptions } from "@/lib/project-media/catalog";
 import { getProject } from "@/lib/queries/projects";
 import { getTags } from "@/lib/queries/tag";
+import type { CreateProjectInput } from "@/lib/validations/admin/project/create";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -24,25 +28,29 @@ export default async function Projects({ params }: Props) {
     notFound();
   }
 
-  const initialValues = {
-    title: project.title,
+  const initialValues: CreateProjectInput & { updatedAt: string } = {
+    content: { en: editorContent(project, "en"), ru: editorContent(project, "ru") },
     slug: project.slug,
-    shortDescription: project.shortDescription,
-    description: project.description,
     coverImage: project.coverImage ?? "",
     demoUrl: project.demoUrl ?? "",
     repositoryUrl: project.repositoryUrl ?? "",
     status: project.status ?? "DRAFT",
+    featuredPosition: project.featuredPosition,
+    sourceLocale: project.sourceLocale === "ru" ? "ru" : "en",
+    updatedAt: project.updatedAt.toISOString(),
     tags: project.tags.map((tag) => tag.id),
   };
 
   return (
-    <Container size="4" px="4">
-      <Heading size="5" mb="3">
-        Edit project «{project.title}»
-      </Heading>
+    <Container size="4" px="4" py="4">
+      <Flex align="center" gap="3" mb="3">
+        <Heading size="5">Edit project «{project.title}»</Heading>
+        <Button asChild variant="surface">
+          <Link href={`/admin/projects/preview/${project.id}`}>Preview</Link>
+        </Button>
+      </Flex>
 
-      <Form mode="edit" projectId={project.id} initialValues={initialValues} tags={tags} />
+      <Form mode="edit" projectId={project.id} initialValues={initialValues} tags={tags} coverOptions={getProjectCoverOptions()} slugLocked={project.publishedAt !== null} />
     </Container>
   );
 }

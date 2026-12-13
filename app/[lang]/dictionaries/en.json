@@ -75,7 +75,20 @@
     "eyebrow": "02 / PROJECTS",
     "heading": "Selected Work",
     "page_heading": "My Work",
-    "button": "cd ~/projects"
+    "button": "cd ~/projects",
+    "loading": "Loading projects…",
+    "empty": "No published projects yet",
+    "empty_description": "New work will appear here once it is published.",
+    "unavailable": "Projects are temporarily unavailable",
+    "unavailable_description": "The project catalog could not be loaded. Please try again.",
+    "retry": "Try again",
+    "missing_cover": "Cover unavailable",
+    "back": "All projects",
+    "demo": "View demo",
+    "repository": "View repository",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {total}"
   },
   "experience": {
     "eyebrow": "03 / EXPERIENCE",

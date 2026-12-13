@@ -3,6 +3,7 @@ import { type Metadata } from "next";
 import { Container, Heading } from "@radix-ui/themes";
 
 import Form from "@/app/admin/_components/projects/form";
+import { getProjectCoverOptions } from "@/lib/project-media/catalog";
 import { getTags } from "@/lib/queries/tag";
 
 export const metadata: Metadata = {
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 
 export default async function Projects() {
   const tags = await getTags();
+  const coverOptions = getProjectCoverOptions();
 
   return (
     <Container size="4" px="4">
@@ -19,7 +21,7 @@ export default async function Projects() {
         Create project
       </Heading>
 
-      <Form mode="create" tags={tags} />
+      <Form mode="create" tags={tags} coverOptions={coverOptions} />
     </Container>
   );
 }

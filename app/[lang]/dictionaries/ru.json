@@ -75,7 +75,20 @@
     "eyebrow": "02 / ПРОЕКТЫ",
     "heading": "Избранные проекты",
     "page_heading": "Мои проекты",
-    "button": "cd ~/projects"
+    "button": "cd ~/projects",
+    "loading": "Загрузка проектов…",
+    "empty": "Опубликованных проектов пока нет",
+    "empty_description": "Новые работы появятся здесь после публикации.",
+    "unavailable": "Проекты временно недоступны",
+    "unavailable_description": "Не удалось загрузить каталог проектов. Попробуйте ещё раз.",
+    "retry": "Повторить",
+    "missing_cover": "Обложка недоступна",
+    "back": "Все проекты",
+    "demo": "Открыть демо",
+    "repository": "Открыть репозиторий",
+    "previous": "Назад",
+    "next": "Вперёд",
+    "page": "Страница {page} из {total}"
   },
   "experience": {
     "eyebrow": "03 / ОПЫТ",
