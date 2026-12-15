@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Box, Theme } from "@radix-ui/themes";
 
 import Footer from "@/app/[lang]/(home)/_blocks/home/footer";
+import { BlogLanguageProvider } from "@/app/[lang]/(home)/_components/blog/language-context";
 import NavBar from "@/app/[lang]/(home)/_components/ui/navbar";
 import { getDictionary } from "@/app/[lang]/dictionaries";
 import { hasLocale, locales } from "@/app/[lang]/locales";
@@ -18,7 +19,7 @@ const geistMono = Geist_Mono({
 
 const inter = Inter({
   variable: "--font-inter",
-  subsets: ["latin"],
+  subsets: ["latin", "cyrillic"],
   display: "swap",
 });
 
@@ -38,11 +39,13 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
       <body>
         <ThemeProvider>
           <Theme className="flex flex-col">
-            <NavBar lang={lang} dict={dict.nav} />
+            <BlogLanguageProvider>
+              <NavBar lang={lang} dict={dict.nav} />
 
-            <Box className="flex-1">{children}</Box>
+              <Box className="flex-1">{children}</Box>
 
-            <Footer lang={lang} />
+              <Footer lang={lang} />
+            </BlogLanguageProvider>
           </Theme>
         </ThemeProvider>
       </body>

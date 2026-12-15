@@ -4,6 +4,7 @@ import Link from "next/link";
 import { DotsVerticalIcon, PersonIcon } from "@radix-ui/react-icons";
 import { Avatar, DropdownMenu } from "@radix-ui/themes";
 
+import { useAdminEditing } from "@/app/admin/_components/blog/editing-context";
 import { LogoutButton } from "@/app/admin/_components/sidebar/logout-btn";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/app/admin/_components/ui/sidebar";
 import { getRouteByKey } from "@/app/admin/constants/routes";
@@ -18,6 +19,7 @@ export function NavUser({
   };
 }) {
   const { isMobile, open } = useSidebar();
+  const { guardNavigation } = useAdminEditing();
 
   return (
     <SidebarMenu>
@@ -36,7 +38,7 @@ export function NavUser({
           <DropdownMenu.Content className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg" side={isMobile ? "bottom" : "right"} variant="soft" align="end" sideOffset={4}>
             <DropdownMenu.Group>
               <DropdownMenu.Item asChild>
-                <Link href={getRouteByKey("account")!.href}>
+                <Link href={getRouteByKey("account")!.href} onClick={guardNavigation}>
                   <PersonIcon />
                   Account
                 </Link>

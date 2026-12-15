@@ -34,6 +34,7 @@
   --color-dark: #27272a;
   --color-gold-orange: #e08459;
   --color-grey: #71717a;
+  --color-blog-label: #cda44f;
 }
 
 .light {
@@ -55,6 +56,7 @@
   --color-dark: #e5e2dc;
   --color-gold-orange: #e08459;
   --color-grey: #71717a;
+  --color-blog-label: #785719;
 }
 
 body {

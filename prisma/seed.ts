@@ -20,7 +20,7 @@ async function main() {
 
   const result = await auth.api.signUpEmail({
     body: {
-      name: "Admin",
+      name: "Sergey Antonov",
       email,
       password,
     },

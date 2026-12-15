@@ -32,15 +32,7 @@ export default async function ProjectPreviewPage({ params, searchParams }: { par
           </Link>
         ))}
       </nav>
-      <ProjectDetails
-        project={localizedDetail(project, lang)}
-        lang={lang}
-        backHref={`/admin/projects/edit/${project.id}`}
-        backLabel="Back to editor"
-        demoLabel={labels.demo}
-        repositoryLabel={labels.repository}
-        missingCoverLabel={labels.missing_cover}
-      />
+      <ProjectDetails project={localizedDetail(project, lang)} lang={lang} demoLabel={labels.demo} repositoryLabel={labels.repository} missingCoverLabel={labels.missing_cover} />
     </>
   );
 }

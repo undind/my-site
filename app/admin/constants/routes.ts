@@ -30,6 +30,21 @@ export const routes = [
     sidebar: true,
   },
   {
+    href: "/admin/blog/create",
+    key: "blog.create",
+    sidebar: false,
+  },
+  {
+    href: "/admin/blog/edit/[id]",
+    key: "blog.edit",
+    sidebar: false,
+  },
+  {
+    href: "/admin/blog/preview/[id]",
+    key: "blog.preview",
+    sidebar: false,
+  },
+  {
     href: "/admin/account",
     key: "account",
     icon: null,

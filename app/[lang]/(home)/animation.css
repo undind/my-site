@@ -29,3 +29,12 @@
     opacity: 0;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-from-top,
+  .animate-blink {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

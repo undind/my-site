@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AdminEditingProvider } from "@/app/admin/_components/blog/editing-context";
 import { AppHeader } from "@/app/admin/_components/header";
 import { AppSidebar } from "@/app/admin/_components/sidebar";
 import { SidebarInset, SidebarProvider } from "@/app/admin/_components/ui/sidebar";
@@ -17,13 +18,15 @@ export default async function AdminAuthRootLayout({ children }: LayoutProps<"/ad
 
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AdminEditingProvider>
+        <AppSidebar />
 
-      <SidebarInset>
-        <AppHeader />
+        <SidebarInset>
+          <AppHeader />
 
-        <div className="flex flex-1 flex-col gap-4 pt-3">{children}</div>
-      </SidebarInset>
+          <div className="flex flex-1 flex-col gap-4 pt-3">{children}</div>
+        </SidebarInset>
+      </AdminEditingProvider>
     </SidebarProvider>
   );
 }

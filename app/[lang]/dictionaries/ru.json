@@ -6,6 +6,7 @@
     "about": "обо мне",
     "projects": "проекты",
     "blog": "блог",
+    "translation_unavailable": "Перевод недоступен",
     "theme": {
       "system": "Система",
       "dark": "Темный",
@@ -30,8 +31,8 @@
       "description": "Сергей Антонов - Frontend-разработчик - Проекты"
     },
     "blog": {
-      "title": "Сергей Антонов - Frontend-разработчик - Контакты",
-      "description": "Сергей Антонов - Frontend-разработчик - Контакты"
+      "title": "Сергей Антонов — Технический блог",
+      "description": "Статьи о frontend-разработке, React, TypeScript, производительности и поддерживаемых интерфейсах."
     }
   },
   "hero": {
@@ -89,6 +90,41 @@
     "previous": "Назад",
     "next": "Вперёд",
     "page": "Страница {page} из {total}"
+  },
+  "blog": {
+    "page_heading": "Блог",
+    "feed": "RSS-лента",
+    "empty": "Опубликованных статей пока нет",
+    "empty_description": "Новые технические статьи появятся здесь после публикации.",
+    "other_archive": "Читать блог на английском",
+    "unavailable": "Блог временно недоступен",
+    "unavailable_description": "Не удалось загрузить статьи. Попробуйте ещё раз.",
+    "retry": "Повторить",
+    "back": "Все статьи",
+    "author": "Автор:",
+    "published": "Опубликовано",
+    "revised": "Обновлено",
+    "reading_time": "{minutes} мин чтения",
+    "contents": "В этой статье",
+    "next_article": "Следующая статья",
+    "copy_code": "Копировать код",
+    "copied": "Код скопирован",
+    "preview": "Закрытый предпросмотр",
+    "preview_live": "совпадает с публикацией",
+    "preview_changes": "есть неопубликованные изменения",
+    "previous": "Назад",
+    "next": "Вперёд",
+    "page": "Страница {page} из {total}",
+    "topics": {
+      "frontend": "Frontend",
+      "react": "React",
+      "vue": "Vue",
+      "typescript": "TypeScript",
+      "nextjs": "Next.js",
+      "performance": "Производительность",
+      "testing": "Тестирование",
+      "architecture": "Архитектура"
+    }
   },
   "experience": {
     "eyebrow": "03 / ОПЫТ",

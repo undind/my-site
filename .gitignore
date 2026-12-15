@@ -42,3 +42,9 @@ next-env.d.ts
 
 generated/prisma
 .vscode
+.claude
+.agents
+.windsurf
+
+/test-results/
+/playwright-report/

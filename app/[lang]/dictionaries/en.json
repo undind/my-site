@@ -6,6 +6,7 @@
     "about": "about",
     "projects": "projects",
     "blog": "blog",
+    "translation_unavailable": "Translation unavailable",
     "theme": {
       "system": "System",
       "dark": "Dark",
@@ -30,8 +31,8 @@
       "description": "Sergey Antonov - Frontend Developer Works"
     },
     "blog": {
-      "title": "Sergey Antonov - Frontend Developer Contacts",
-      "description": "Sergey Antonov - Frontend Developer Contacts"
+      "title": "Sergey Antonov — Technical Blog",
+      "description": "Articles about frontend engineering, React, TypeScript, performance, and maintainable interfaces."
     }
   },
   "hero": {
@@ -89,6 +90,41 @@
     "previous": "Previous",
     "next": "Next",
     "page": "Page {page} of {total}"
+  },
+  "blog": {
+    "page_heading": "Blog",
+    "feed": "RSS feed",
+    "empty": "No published articles yet",
+    "empty_description": "New technical writing will appear here after publication.",
+    "other_archive": "Browse the Russian blog",
+    "unavailable": "The blog is temporarily unavailable",
+    "unavailable_description": "Articles could not be loaded. Please try again.",
+    "retry": "Try again",
+    "back": "All articles",
+    "author": "By",
+    "published": "Published",
+    "revised": "Updated",
+    "reading_time": "{minutes} min read",
+    "contents": "In this article",
+    "next_article": "Next article",
+    "copy_code": "Copy code",
+    "copied": "Code copied",
+    "preview": "Private preview",
+    "preview_live": "matches the live edition",
+    "preview_changes": "contains unpublished changes",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {total}",
+    "topics": {
+      "frontend": "Frontend",
+      "react": "React",
+      "vue": "Vue",
+      "typescript": "TypeScript",
+      "nextjs": "Next.js",
+      "performance": "Performance",
+      "testing": "Testing",
+      "architecture": "Architecture"
+    }
   },
   "experience": {
     "eyebrow": "03 / EXPERIENCE",

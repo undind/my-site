@@ -49,7 +49,7 @@ export default function NavBar({ lang, dict }: { lang: Locale; dict: NavDict }) 
                 </Flex>
 
                 <Suspense fallback={null}>
-                  <LanguageSwitcher lang={lang} />
+                  <LanguageSwitcher lang={lang} unavailableLabel={dict.translation_unavailable} />
                 </Suspense>
 
                 <Flex display={{ initial: "flex", md: "none" }}>
