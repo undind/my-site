@@ -26,9 +26,14 @@ export default function NavBar({ lang, dict }: { lang: Locale; dict: NavDict }) 
         <Container size="4" px="4" className="border-b border-b-(--navbar-bb-color) bg-(--navbar-bg) backdrop-blur-xl">
           <div className="max-h-(--navbar-height) py-(--navbar-py)">
             <Flex align="center" justify="between" gap="3">
-              <Link onNavigate={closeMenu} href={`/${lang}`}>
-                <Text as="div" weight="bold" className="text-[18px]">
-                  <span className="text-(--color-gold-light)">const</span> antonov_dev = <span className="text-(--color-gold)">{"{ }"}</span>
+              <Link onNavigate={closeMenu} href={`/${lang}`} className="min-w-0">
+                <Text as="div" weight="bold" className="truncate text-[18px]" title="const antonov_dev = { }">
+                  <span className="hidden text-(--navbar-accent) sm:inline">const </span>
+                  antonov_dev
+                  <span className="hidden sm:inline">
+                    {" = "}
+                    <span className="text-(--navbar-accent-strong)">{"{ }"}</span>
+                  </span>
                 </Text>
               </Link>
 
@@ -36,7 +41,12 @@ export default function NavBar({ lang, dict }: { lang: Locale; dict: NavDict }) 
                 {routes?.map((route) => {
                   const href = `/${lang}${route.href}`;
                   return (
-                    <Link onNavigate={closeMenu} href={href} key={route.href} className={`text-[14px] hover:text-(--color-gold-light) ${currentPath?.includes(href) ? "text-(--color-gold)" : ""}`}>
+                    <Link
+                      onNavigate={closeMenu}
+                      href={href}
+                      key={route.href}
+                      className={`text-[14px] hover:text-(--navbar-accent) ${currentPath?.includes(href) ? "text-(--navbar-accent-strong)" : ""}`}
+                    >
                       {"//"} {dict[route.key]}
                     </Link>
                   );
@@ -53,7 +63,7 @@ export default function NavBar({ lang, dict }: { lang: Locale; dict: NavDict }) 
                 </Suspense>
 
                 <Flex display={{ initial: "flex", md: "none" }}>
-                  <Button color="gray" variant="outline" className="overflow-hidden" aria-label="Menu" aria-expanded={show} onClick={() => setOpenPath(show ? null : currentPath)}>
+                  <Button color="gray" variant="outline" className="shrink-0 overflow-hidden" aria-label="Menu" aria-expanded={show} onClick={() => setOpenPath(show ? null : currentPath)}>
                     <div className={`hamburger ${show ? "show" : ""}`}>
                       <span />
                       <span />
@@ -76,7 +86,7 @@ export default function NavBar({ lang, dict }: { lang: Locale; dict: NavDict }) 
               {routes?.map((route) => {
                 const href = `/${lang}${route.href}`;
                 return (
-                  <Link onNavigate={closeMenu} href={href} key={route.href} className={`text-[14px] hover:text-(--color-gold-light) ${currentPath == href ? "text-(--color-gold)" : ""}`}>
+                  <Link onNavigate={closeMenu} href={href} key={route.href} className={`text-[14px] hover:text-(--navbar-accent) ${currentPath == href ? "text-(--navbar-accent-strong)" : ""}`}>
                     {"//"} {dict[route.key]}
                   </Link>
                 );

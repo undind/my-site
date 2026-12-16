@@ -26,6 +26,10 @@
   --navbar-bb-color: rgba(196, 151, 59, 0.2);
   --color-dark-medium: #2e2e32;
   --color-dark-light: #3f3f46;
+  /* Navigation colours keep at least a 4.5:1 contrast against --navbar-bg in this theme. */
+  --navbar-accent: #e0bc6e;
+  --navbar-accent-strong: #cda44f;
+  --navbar-muted: #a1a1aa;
   --color-grey-light: #8b8b92;
   --color-gold-dark: #332a17;
   --color-gold-darker: #948b79;
@@ -33,7 +37,8 @@
   --color-gold-light: #e0bc6e;
   --color-dark: #27272a;
   --color-gold-orange: #e08459;
-  --color-grey: #71717a;
+  /* 5.8:1 against --background, enough for 12px footer copy in this theme. */
+  --color-grey: #8b8b92;
   --color-blog-label: #cda44f;
 }
 
@@ -48,6 +53,10 @@
   --navbar-bb-color: rgba(205, 164, 79, 0.2);
   --color-dark-medium: #f0f0f2;
   --color-dark-light: #e5e2dc;
+  /* Navigation colours keep at least a 4.5:1 contrast against --navbar-bg in this theme. */
+  --navbar-accent: #785719;
+  --navbar-accent-strong: #6b4d10;
+  --navbar-muted: #52525b;
   --color-grey-light: #71717a;
   --color-gold-dark: #f5eed9;
   --color-gold-darker: #948b79;

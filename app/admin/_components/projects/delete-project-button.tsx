@@ -13,10 +13,7 @@ type Props = {
   projectTitle: string;
 };
 
-export function DeleteProjectButton({
-  projectId,
-  projectTitle,
-}: Props) {
+export function DeleteProjectButton({ projectId, projectTitle }: Props) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -46,44 +43,24 @@ export function DeleteProjectButton({
       }}
     >
       <AlertDialog.Trigger>
-        <IconButton
-          type="button"
-          color="red"
-          size="1"
-          aria-label={`Delete ${projectTitle}`}
-        >
+        <IconButton type="button" color="red" size="1" aria-label={`Delete ${projectTitle}`}>
           <TrashIcon />
         </IconButton>
       </AlertDialog.Trigger>
 
       <AlertDialog.Content maxWidth="420px">
-        <AlertDialog.Title>
-          Delete project “{projectTitle}”?
-        </AlertDialog.Title>
+        <AlertDialog.Title>Delete project “{projectTitle}”?</AlertDialog.Title>
 
-        <AlertDialog.Description>
-          This action cannot be undone.
-        </AlertDialog.Description>
+        <AlertDialog.Description>This action cannot be undone.</AlertDialog.Description>
 
         <Flex justify="end" gap="3" mt="5">
           <AlertDialog.Cancel>
-            <Button
-              type="button"
-              variant="soft"
-              color="gray"
-              disabled={isPending}
-            >
+            <Button type="button" variant="soft" color="gray" disabled={isPending}>
               Cancel
             </Button>
           </AlertDialog.Cancel>
 
-          <Button
-            color="red"
-            type="button"
-            disabled={isPending}
-            loading={isPending}
-            onClick={handleDelete}
-          >
+          <Button color="red" type="button" disabled={isPending} loading={isPending} onClick={handleDelete}>
             Delete
           </Button>
         </Flex>

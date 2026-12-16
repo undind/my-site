@@ -110,7 +110,7 @@ export function ProjectTagsDialog({ tags }: Props) {
 
           <TextField.Root value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search..." />
 
-          <Box className="mt-3 p-2 rounded-md border border-gray-300 divide-y divide-gray-200">
+          <Box className="mt-3 divide-y divide-gray-200 rounded-md border border-gray-300 p-2">
             {filteredTags.map((tag) => (
               <Flex key={tag.id} align="center" justify="between" gap="3" py="2">
                 <Box className="min-w-0">

@@ -10,7 +10,8 @@ import { Client } from "pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import type { BlogDocument } from "@/lib/blog-content";
 import type { AppError } from "@/lib/db/errors";
-import type { SaveBlogInput } from "@/lib/validations/admin/blog";
+import { emptyBlogEdition, type SaveBlogInput } from "@/lib/validations/admin/blog";
+import { parseBlogFilters } from "@/lib/validations/admin/blog-filters";
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url && process.env.npm_lifecycle_event === "test:postgres") throw new Error("Set TEST_DATABASE_URL to a disposable migrated PostgreSQL database.");
@@ -103,7 +104,7 @@ test("real blog publishing queries preserve snapshots under concurrency and life
   const suffix = randomUUID();
   const userId = `test-${suffix}`;
   state.user = { id: userId };
-  const { archiveBlogPost, createBlogPost, publishBlogPost, saveBlogPost, withdrawBlogEdition } = await import("@/lib/queries/blog");
+  const { archiveBlogPost, createBlogPost, getBlogCounts, getBlogPosts, publishBlogPost, saveBlogPost, withdrawBlogEdition } = await import("@/lib/queries/blog");
   const { prisma: appPrisma } = await import("@/lib/prisma");
   const { getNextPublishedBlogPost, getPublishedBlogPost, listPublishedBlogFeedEntries, listPublishedBlogPosts, listPublishedBlogSitemapEntries } = await import("@/lib/queries/public-blog");
 
@@ -115,6 +116,32 @@ test("real blog publishing queries preserve snapshots under concurrency and life
   try {
     await prisma.user.create({ data: { id: userId, name: "Integration Author", email: `blog-${suffix}@example.test`, updatedAt: new Date() } });
     await Promise.all([appPrisma.$queryRaw`SELECT 1 AS ready FROM (SELECT pg_sleep(0.05)) AS wait`, appPrisma.$queryRaw`SELECT 1 AS ready FROM (SELECT pg_sleep(0.05)) AS wait`]);
+
+    await t.test("dashboard and filters distinguish short translations from new and legacy empty bodies", async () => {
+      const create = (name: string, ru = emptyBlogEdition()) => createBlogPost({ slug: `${name}-${suffix}`, editions: { en: emptyBlogEdition(), ru } });
+      const ids = async (filters: Record<string, string>) => (await getBlogPosts(parseBlogFilters(filters))).items.map((item) => item.id).sort();
+      const empty = await create("empty");
+      const legacy = await create("legacy");
+      // Older editors persisted empty paragraphs without normalizing them on save.
+      await prisma.blogDraft.update({
+        where: { postId_locale: { postId: legacy.id, locale: "ru" } },
+        data: { body: { formatVersion: 1, document: { type: "doc", content: [{ type: "paragraph" }, { type: "paragraph", content: [{ type: "text", text: "  " }] }] } } },
+      });
+      const short = await create("short", { ...emptyBlogEdition(), body: document("Привет") });
+      assert.deepEqual(await ids({ status: "empty" }), [empty.id, legacy.id].sort());
+      assert.deepEqual(await ids({ status: "draft" }), [short.id]);
+      assert.deepEqual(await ids({ language: "ru" }), [short.id]);
+      assert.deepEqual(await ids({ language: "en" }), []);
+      assert.deepEqual(await ids({ status: "draft", language: "ru" }), [short.id]);
+      assert.deepEqual(await getBlogCounts(), { total: 3, published: 0, draft: 1, archived: 0 });
+
+      const withdrawn = await makePost("previously-live");
+      await publishBlogPost(withdrawn.id, "en", 1, withdrawn.slug);
+      await withdrawBlogEdition(withdrawn.id, "en");
+      assert.deepEqual(await ids({ status: "withdrawn" }), [withdrawn.id]);
+      assert.deepEqual(await ids({ status: "draft" }), [short.id]);
+      assert.equal((await getBlogCounts()).draft, 1);
+    });
 
     await t.test("a newer save makes a waiting publish stale", async () => {
       const post = await makePost("save-before-publish");

@@ -8,6 +8,7 @@ import { hasLocale, locales } from "@/app/[lang]/locales";
 import { requireAuth } from "@/lib/auth-server";
 import { getPublicBlogAuthor } from "@/lib/blog-author";
 import { type BlogDocument, getBlogReadingTime } from "@/lib/blog-content";
+import { adminBlogLocalePreference, pickBlogEdition } from "@/lib/blog-edition";
 import { getBlogPost } from "@/lib/queries/blog";
 
 export const metadata: Metadata = { title: "Admin - Article preview", robots: { index: false, follow: false, nocache: true } };
@@ -19,7 +20,9 @@ export default async function BlogPreviewPage({ params, searchParams }: { params
   const post = await getBlogPost(id);
   if (!post) notFound();
   const requested = query.lang;
-  const lang = requested && hasLocale(requested) ? requested : locales[0];
+  // An explicit language always wins, even when that translation is still empty. Without one the
+  // preview opens the same translation the admin table shows a headline for.
+  const lang = requested && hasLocale(requested) ? requested : (pickBlogEdition(post.drafts, adminBlogLocalePreference)?.locale ?? locales[0]);
   const draft = post.drafts.find((item) => item.locale === lang);
   if (!draft) notFound();
   const publication = post.publications.find((item) => item.locale === lang);

@@ -56,7 +56,7 @@ describe("Ownership and filters", () => {
     assert.equal(where.authorId, "author-1");
     assert.deepEqual(where.AND[0], {
       OR: [
-        { archivedAt: null, publications: { none: { withdrawnAt: null } } },
+        { archivedAt: null, publications: { none: {} }, id: { notIn: ["post-9"] } },
         { archivedAt: null, publications: { some: { withdrawnAt: null } } },
         { archivedAt: { not: null } },
         { publications: { some: { withdrawnAt: { not: null } } } },
@@ -64,7 +64,7 @@ describe("Ownership and filters", () => {
       ],
     });
     assert.deepEqual(where.AND[1], {
-      OR: [{ drafts: { some: { locale: { in: ["ru"] }, OR: [{ title: { not: "" } }, { summary: { not: "" } }] } } }, { publications: { some: { locale: { in: ["ru"] } } } }],
+      OR: [{ id: { notIn: ["post-9"] } }, { publications: { some: { locale: { in: ["ru"] } } } }],
     });
     assert.deepEqual(where.AND[2], {
       OR: [{ drafts: { some: { title: { contains: "react", mode: "insensitive" } } } }, { publications: { some: { title: { contains: "react", mode: "insensitive" } } } }],
@@ -82,21 +82,46 @@ describe("Ownership and filters", () => {
     await getBlogPosts({ page: 1, limit: 10, search: "", status: ["published"], language: [] });
     assert.equal(prisma.$queryRaw.calls.length, 0, "the changes filter is only computed when requested");
   });
-  test("dashboard counts are per post, with drafts counted only when no edition is live", async () => {
+  test("empty and draft filters split translations nobody started from started drafts", async () => {
+    prisma.blogPost.findMany.mockResolvedValue([]);
+    prisma.blogPost.count.mockResolvedValue(0);
+    prisma.$queryRaw.mockResolvedValue([{ id: "blank-1" }]);
+
+    await getBlogPosts({ page: 1, limit: 10, search: "", status: ["empty"], language: [] });
+    const emptyWhere = (firstArg(prisma.blogPost.findMany) as { where: { AND: Array<Record<string, unknown>> } }).where;
+    assert.deepEqual(emptyWhere.AND[0], { OR: [{ archivedAt: null, publications: { none: {} }, id: { in: ["blank-1"] } }] });
+
+    const [emptySql, emptyAuthor] = prisma.$queryRaw.calls[0] as [TemplateStringsArray, string];
+    assert.equal(emptyAuthor, "author-1", "the empty filter is scoped to the signed-in author");
+    const emptyText = emptySql.join("?");
+    assert.match(emptyText, /NOT EXISTS/);
+    assert.match(emptyText, /"body" @\?/);
+
+    resetTestState();
+    prisma.blogPost.findMany.mockResolvedValue([]);
+    prisma.blogPost.count.mockResolvedValue(0);
+    prisma.$queryRaw.mockResolvedValue([]);
+    await getBlogPosts({ page: 1, limit: 10, search: "", status: ["draft"], language: [] });
+    const draftWhere = (firstArg(prisma.blogPost.findMany) as { where: { AND: Array<Record<string, unknown>> } }).where;
+    assert.deepEqual(draftWhere.AND[0], { OR: [{ archivedAt: null, publications: { none: {} }, id: { notIn: [] } }] }, "a started draft is never published and has content");
+  });
+  test("dashboard drafts use the same started, never published posts as the draft filter", async () => {
+    prisma.$queryRaw.mockResolvedValue([{ id: "blank-1" }]);
     prisma.blogPost.count.mockResolvedValue(0);
     assert.deepEqual(await getBlogCounts(), { total: 0, published: 0, draft: 0, archived: 0 });
     const wheres = prisma.blogPost.count.calls.map((call) => (call[0] as { where: unknown }).where);
     assert.deepEqual(wheres, [
       { authorId: "author-1" },
       { authorId: "author-1", archivedAt: null, publications: { some: { withdrawnAt: null } } },
-      { authorId: "author-1", archivedAt: null, publications: { none: { withdrawnAt: null } } },
       { authorId: "author-1", archivedAt: { not: null } },
+      { authorId: "author-1", archivedAt: null, publications: { none: {} }, id: { notIn: ["blank-1"] } },
     ]);
   });
 });
 
 describe("Counts and pagination", () => {
   test("dashboard counts map each scoped query result to its own bucket", async () => {
+    prisma.$queryRaw.mockResolvedValue([]);
     prisma.blogPost.count.mockImplementation((args: { where: Record<string, unknown> }) => {
       const where = args.where;
       if (where.archivedAt && typeof where.archivedAt === "object") return Promise.resolve(1);

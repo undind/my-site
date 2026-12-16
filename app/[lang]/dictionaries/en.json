@@ -96,6 +96,7 @@
     "feed": "RSS feed",
     "empty": "No published articles yet",
     "empty_description": "New technical writing will appear here after publication.",
+    "empty_topic": "No published articles on this topic yet",
     "other_archive": "Browse the Russian blog",
     "unavailable": "The blog is temporarily unavailable",
     "unavailable_description": "Articles could not be loaded. Please try again.",
@@ -115,6 +116,7 @@
     "previous": "Previous",
     "next": "Next",
     "page": "Page {page} of {total}",
+    "all_topics": "All topics",
     "topics": {
       "frontend": "Frontend",
       "react": "React",

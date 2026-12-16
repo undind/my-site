@@ -186,6 +186,13 @@ describe("Media and partial updates", () => {
     lockablePost(postRow());
     prisma.blogDraft.updateMany.mockResolvedValue({ count: 0 });
     await assert.rejects(saveBlogPost("post-1", input(), "stable-slug", { en: 1, ru: 1 }, ["en"], false), isAppError("STALE_EDIT", "editions.en"));
+    const emptyBodyInput = input();
+    emptyBodyInput.editions.en.body = doc({ type: "paragraph" });
+    resetTestState();
+    lockablePost(postRow());
+    prisma.blogDraft.updateMany.mockResolvedValue({ count: 1 });
+    await saveBlogPost("post-1", emptyBodyInput, "stable-slug", { en: 1, ru: 1 }, ["en"], false);
+    assert.deepEqual((firstArg(prisma.blogDraft.updateMany) as { data: { body: unknown } }).data.body, { formatVersion: 1, document: { type: "doc", content: [] } });
   });
   test("creating with a valid input reaches a single scoped create call", async () => {
     prisma.blogPost.create.mockResolvedValue(postRow());

@@ -45,6 +45,7 @@ generated/prisma
 .claude
 .agents
 .windsurf
+.continue
 
 /test-results/
 /playwright-report/

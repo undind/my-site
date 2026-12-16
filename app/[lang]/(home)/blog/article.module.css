@@ -2,7 +2,7 @@
   color: var(--foreground, #2d2d2d);
 }
 
-.readingColumn {
+.layout {
   width: min(100%, 68ch);
   margin-inline: auto;
   overflow-wrap: anywhere;
@@ -63,6 +63,43 @@
   padding: 1.25rem;
   border: 1px solid var(--color-dark, #e5e2dc);
   border-radius: 0.5rem;
+}
+
+/* Wide screens: the contents list moves next to the text and follows the scroll. */
+@media (min-width: 1200px) {
+  .layoutWithToc {
+    display: grid;
+    grid-template-columns: minmax(0, 68ch) 16rem;
+    column-gap: 3rem;
+    align-items: start;
+    width: min(100%, calc(68ch + 16rem + 3rem));
+  }
+
+  .layoutWithToc .header {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .layoutWithToc .articleBody {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .layoutWithToc .footer {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .layoutWithToc .toc {
+    position: sticky;
+    top: calc(var(--navbar-height, 76px) + 1.5rem);
+    align-self: start;
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    max-height: calc(100vh - var(--navbar-height, 76px) - 3rem);
+    overflow-y: auto;
+    margin-top: calc(var(--navbar-height, 76px) * 0.2);
+  }
 }
 
 .tocTitle {
@@ -195,12 +232,12 @@
 }
 
 :global(.light) .article,
-:global(.light) .readingColumn {
+:global(.light) .layout {
   --color-blog-label: #785719;
 }
 
 :global(.dark) .article,
-:global(.dark) .readingColumn {
+:global(.dark) .layout {
   --color-blog-label: #cda44f;
 }
 

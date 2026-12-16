@@ -5,7 +5,6 @@ import { Container, Flex, Heading, Text } from "@radix-ui/themes";
 
 import type { Locale } from "@/app/[lang]/locales";
 import { BlogForm } from "@/app/admin/_components/blog/form";
-import { BlogPreviewLink } from "@/app/admin/_components/blog/preview-link";
 import type { BlogDocument } from "@/lib/blog-content";
 import { getBlogAssetOptions } from "@/lib/blog-media";
 import { getBlogPost } from "@/lib/queries/blog";
@@ -44,7 +43,6 @@ export default async function EditBlogPage({ params }: { params: Promise<{ id: s
     <Container size="3" px="4" py="4">
       <Flex align="center" gap="3" mb="3" wrap="wrap">
         <Heading size="5">Edit «{title}»</Heading>
-        <BlogPreviewLink postId={post.id} />
       </Flex>
       {post.archivedAt && (
         <Text as="p" color="red" mb="4">

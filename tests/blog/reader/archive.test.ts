@@ -126,6 +126,8 @@ describe("Cards and pagination", () => {
             title: "First post",
             summary: "Summary one",
             readingTime: 5,
+            coverKey: "bundled/pampadu",
+            coverAlt: "Pampadu overview",
             topics: ["react", "testing"],
             firstPublishedAt: FIRST,
             revisedAt: null,
@@ -137,6 +139,8 @@ describe("Cards and pagination", () => {
             title: "Second <script>post</script>",
             summary: "Summary two",
             readingTime: 1,
+            coverKey: null,
+            coverAlt: "",
             topics: [],
             firstPublishedAt: FIRST,
             revisedAt: null,
@@ -155,6 +159,34 @@ describe("Cards and pagination", () => {
     assert.match(html, /<a href="\/en\/blog\?topic=react"[^>]*>React<\/a>/);
     assert.match(html, /<a href="\/en\/blog\?topic=testing"[^>]*>Testing<\/a>/);
     assert.doesNotMatch(html, /href="\/en\/blog\/second\?topic=/, "topic links lead to the filtered archive, not the article");
+  });
+  test("the archive list shows a cover thumbnail as a plain lazy image and skips unknown cover keys", () => {
+    const card = (coverKey: string | null, coverAlt: string) => ({
+      postId: "post-1",
+      locale: "en" as const,
+      title: "Covered post",
+      summary: "Summary",
+      readingTime: 2,
+      coverKey,
+      coverAlt,
+      topics: [],
+      firstPublishedAt: FIRST,
+      revisedAt: null,
+      post: { id: "post-1", slug: "covered", publishedAt: FIRST },
+    });
+
+    const withCover = render(element(BlogList, { lang: "en", readingTimeLabel: labels.reading_time, topicLabels, items: [card("bundled/pampadu", "Pampadu overview")] }));
+    assert.match(withCover, /<img[^>]*alt="Pampadu overview"/);
+    assert.match(withCover, /<img[^>]*loading="lazy"/, "thumbnails below the fold load lazily");
+    assert.match(withCover, /<img[^>]*sizes="\(max-width: 1023px\) 100vw, 620px"/, "the thumbnail declares its rendered width");
+    assert.equal(withCover.match(/href="\/en\/blog\/covered"/g)?.length, 1, "the thumbnail does not duplicate the headline link");
+
+    const withoutKnownCover = render(element(BlogList, { lang: "en", readingTimeLabel: labels.reading_time, topicLabels, items: [card("bundled/unknown", "Alt")] }));
+    assert.doesNotMatch(withoutKnownCover, /<img/, "an unregistered cover key renders no image");
+    assert.match(withoutKnownCover, /Covered post/, "the card itself still renders");
+
+    const withoutCover = render(element(BlogList, { lang: "en", readingTimeLabel: labels.reading_time, topicLabels, items: [card(null, "")] }));
+    assert.doesNotMatch(withoutCover, /<img/);
   });
   test("pagination uses ordinary Previous and Next links with ?page=N and omits page one", () => {
     const html = render(element(BlogPagination, { lang: "en", page: 2, totalPages: 3, topic: "react", previousLabel: "Previous", nextLabel: "Next", pageLabel: "Page {page} of {total}" }));
@@ -181,6 +213,8 @@ describe("Empty results and escaping", () => {
       title: "Legacy post",
       summary: "Safe <script>alert(1)</script> & text",
       readingTime: 1,
+      coverKey: null,
+      coverAlt: "",
       topics: ["legacy"],
       firstPublishedAt: FIRST,
       revisedAt: null,

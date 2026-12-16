@@ -3,7 +3,8 @@ import "server-only";
 import type { Locale } from "@/app/[lang]/locales";
 import type { Prisma } from "@/generated/prisma/client";
 import { requireAuth } from "@/lib/auth-server";
-import { type BlogDocument, getBlogReadingTime, validateBlogDocument } from "@/lib/blog-content";
+import { type BlogDocument, cloneEmptyBlogDocument, getBlogReadingTime, validateBlogDocument } from "@/lib/blog-content";
+import { hasBlogBodyContent } from "@/lib/blog-edition";
 import { isRegisteredBlogAsset } from "@/lib/blog-media";
 import { AppError, handlePrismaError } from "@/lib/db/errors";
 import { prisma } from "@/lib/prisma";
@@ -24,22 +25,51 @@ function validateAssets(edition: BlogEditionInput, fieldPrefix = "") {
 }
 
 function editionData(edition: BlogEditionInput) {
+  const body = hasBlogBodyContent(edition.body) ? edition.body : cloneEmptyBlogDocument();
   return {
     ...edition,
-    body: edition.body as unknown as Prisma.InputJsonValue,
+    body: body as unknown as Prisma.InputJsonValue,
     coverKey: edition.coverKey || null,
     topics: [...edition.topics],
   };
 }
 
-function statusConditions(status: BlogFilters["status"], changedIds: string[]): Prisma.BlogPostWhereInput[] {
+// Match isBlankBlogEdition even for older documents saved with empty Tiptap paragraphs.
+async function blankPostIds(authorId: string, locale?: Locale) {
+  const posts = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT p."id" FROM "BlogPost" p
+    WHERE p."authorId" = ${authorId}
+      AND NOT EXISTS (
+        SELECT 1 FROM "BlogDraft" d
+        WHERE d."postId" = p."id"
+          AND (${locale ?? null}::text IS NULL OR d."locale"::text = ${locale ?? null})
+          AND (
+            d."title" ~ '[^[:space:]]' OR d."summary" ~ '[^[:space:]]'
+            OR d."body" @? 'strict $.document.content.** ? (
+              @.type == "image" || @.type == "horizontalRule" ||
+              (@.type == "text" && @.text like_regex "[^[:space:]]")
+            )'
+          )
+      )
+  `;
+  return posts.map((post) => post.id);
+}
+
+function startedDraftWhere(emptyIds: string[]): Prisma.BlogPostWhereInput {
+  return { archivedAt: null, publications: { none: {} }, id: { notIn: emptyIds } };
+}
+
+function statusConditions(status: BlogFilters["status"], changedIds: string[], emptyIds: string[]): Prisma.BlogPostWhereInput[] {
   const live = { some: { withdrawnAt: null } } satisfies Prisma.BlogPublicationListRelationFilter;
+  const neverPublished = { none: {} } satisfies Prisma.BlogPublicationListRelationFilter;
   return status.map((value) => {
     switch (value) {
       case "published":
         return { archivedAt: null, publications: live };
       case "draft":
-        return { archivedAt: null, publications: { none: { withdrawnAt: null } } };
+        return startedDraftWhere(emptyIds);
+      case "empty":
+        return { archivedAt: null, publications: neverPublished, id: { in: emptyIds } };
       case "archived":
         return { archivedAt: { not: null } };
       case "changes":
@@ -70,16 +100,14 @@ export async function getBlogPosts(filters: BlogFilters) {
       `
       ).map((row) => row.id)
     : [];
-  const conditions = statusConditions(status, changedIds);
+  const needsEmptyIds = status.includes("empty") || status.includes("draft");
+  const selectedLocale = language.length === 1 ? language[0] : undefined;
+  const emptyIds = needsEmptyIds || (language.length && !selectedLocale) ? await blankPostIds(session.user.id) : [];
+  const untranslatedIds = selectedLocale ? await blankPostIds(session.user.id, selectedLocale) : emptyIds;
+  const conditions = statusConditions(status, changedIds, emptyIds);
   const groups: Prisma.BlogPostWhereInput[] = [
     ...(conditions.length ? [{ OR: conditions }] : []),
-    ...(language.length
-      ? [
-          {
-            OR: [{ drafts: { some: { locale: { in: language }, OR: [{ title: { not: "" } }, { summary: { not: "" } }] } } }, { publications: { some: { locale: { in: language } } } }],
-          },
-        ]
-      : []),
+    ...(language.length ? [{ OR: [{ id: { notIn: untranslatedIds } }, { publications: { some: { locale: { in: language } } } }] }] : []),
     ...(search
       ? [{ OR: [{ drafts: { some: { title: { contains: search, mode: "insensitive" as const } } } }, { publications: { some: { title: { contains: search, mode: "insensitive" as const } } } }] }]
       : []),
@@ -269,7 +297,7 @@ export async function getBlogCounts() {
   const [total, published, draft, archived] = await Promise.all([
     prisma.blogPost.count({ where: owner }),
     prisma.blogPost.count({ where: { ...owner, archivedAt: null, publications: { some: { withdrawnAt: null } } } }),
-    prisma.blogPost.count({ where: { ...owner, archivedAt: null, publications: { none: { withdrawnAt: null } } } }),
+    blankPostIds(owner.authorId).then((ids) => prisma.blogPost.count({ where: { ...owner, ...startedDraftWhere(ids) } })),
     prisma.blogPost.count({ where: { ...owner, archivedAt: { not: null } } }),
   ]);
   return { total, published, draft, archived };

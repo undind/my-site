@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { Button, Container, Flex, Heading } from "@radix-ui/themes";
+import { Button, Container, Flex, Heading, Text } from "@radix-ui/themes";
 
 import { BlogList } from "@/app/[lang]/(home)/_components/blog/blog-list";
 import { BlogPagination } from "@/app/[lang]/(home)/_components/blog/blog-pagination";
@@ -74,14 +74,26 @@ export default async function BlogPage({ params, searchParams }: PageProps<"/[la
   return (
     <Flex direction="column">
       <Container size="4" px="4" className="overflow-hidden">
-        <section className="relative py-32 md:py-42">
-          <Heading as="h1" size="9" mb="5">
-            {dict.blog.page_heading}
-          </Heading>
+        <section className="relative pt-12 pb-16 md:py-42">
           <Image src="/hero-bg.svg" alt="" width={600} height={192} className="slide-from-top absolute top-20 left-[60%] z-[-1]" />
-          <Link href={`/${lang}/blog/feed.xml`} className="font-(family-name:--font-geist-mono) text-sm text-(--color-blog-label) underline underline-offset-4">
-            {dict.blog.feed}
-          </Link>
+          <Flex align="baseline" gap="4" wrap="wrap" mb="4">
+            <Heading as="h1" size="9">
+              {dict.blog.page_heading}
+            </Heading>
+            <Link href={`/${lang}/blog/feed.xml`} className="font-(family-name:--font-geist-mono) text-sm text-(--color-blog-label) underline underline-offset-4">
+              {dict.blog.feed}
+            </Link>
+          </Flex>
+          {topic && (
+            <Flex align="center" gap="3" wrap="wrap" mt="5">
+              <Text as="span" className="rounded-sm border border-(--color-dark) bg-(--color-gold-dark) px-2.5 py-1 font-(family-name:--font-geist-mono) text-[12px] text-(--color-blog-label)">
+                {dict.blog.topics[topic]}
+              </Text>
+              <Link href={getBlogArchiveHref(lang)} className="font-(family-name:--font-geist-mono) text-sm text-(--color-blog-label) underline underline-offset-4">
+                {dict.blog.all_topics}
+              </Link>
+            </Flex>
+          )}
 
           {result ? (
             result.items.length ? (
@@ -99,7 +111,7 @@ export default async function BlogPage({ params, searchParams }: PageProps<"/[la
               </>
             ) : (
               <div className="mt-10">
-                <ProjectState title={dict.blog.empty} description={dict.blog.empty_description} />
+                <ProjectState title={topic ? dict.blog.empty_topic : dict.blog.empty} description={dict.blog.empty_description} />
                 <Flex justify="center" mt="4">
                   <Button asChild variant="surface">
                     <Link href={`/${otherLocale}/blog`}>{dict.blog.other_archive}</Link>

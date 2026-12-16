@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const positiveInt = z.coerce.number().int().min(1);
-const statusSchema = z.enum(["draft", "published", "archived", "changes", "withdrawn"]);
+const statusSchema = z.enum(["draft", "empty", "published", "archived", "changes", "withdrawn"]);
 const localeSchema = z.enum(["en", "ru"]);
 
 export const blogFiltersSchema = z.object({

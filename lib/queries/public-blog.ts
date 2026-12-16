@@ -26,6 +26,13 @@ const publicationListSelect = {
   post: { select: publicPostSelect },
 } satisfies Prisma.BlogPublicationSelect;
 
+/** Archive cards also show the cover thumbnail, which the feed does not need. */
+const publicationCardSelect = {
+  ...publicationListSelect,
+  coverKey: true,
+  coverAlt: true,
+} satisfies Prisma.BlogPublicationSelect;
+
 const publicationDetailSelect = {
   ...publicationListSelect,
   body: true,
@@ -36,7 +43,7 @@ const publicationDetailSelect = {
   sourceDraftVersion: true,
 } satisfies Prisma.BlogPublicationSelect;
 
-export type PublicBlogCard = Prisma.BlogPublicationGetPayload<{ select: typeof publicationListSelect }>;
+export type PublicBlogCard = Prisma.BlogPublicationGetPayload<{ select: typeof publicationCardSelect }>;
 export type PublicBlogEdition = Prisma.BlogPublicationGetPayload<{ select: typeof publicationDetailSelect }>;
 
 async function queryPublishedBlogPosts(lang: Locale, page: number, topic?: string, limit = 8) {
@@ -45,7 +52,7 @@ async function queryPublishedBlogPosts(lang: Locale, page: number, topic?: strin
   const [items, total] = await Promise.all([
     prisma.blogPublication.findMany({
       where,
-      select: publicationListSelect,
+      select: publicationCardSelect,
       orderBy: [{ firstPublishedAt: "desc" }, { postId: "desc" }],
       skip: (page - 1) * limit,
       take: limit,

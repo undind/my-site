@@ -187,9 +187,12 @@ export function getBlogPlainText(value: BlogDocument): string {
   return parts.join("").replace(/\s+/g, " ").trim();
 }
 
+export function getBlogWordCount(value: BlogDocument): number {
+  return getBlogPlainText(value).match(/[\p{L}\p{N}]+(?:['’_-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+}
+
 export function getBlogReadingTime(value: BlogDocument): number {
-  const words = getBlogPlainText(value).match(/[\p{L}\p{N}]+(?:['’_-][\p{L}\p{N}]+)*/gu) ?? [];
-  return Math.max(1, Math.ceil(words.length / 200));
+  return Math.max(1, Math.ceil(getBlogWordCount(value) / 200));
 }
 
 export function hasBlogContent(value: BlogDocument): boolean {

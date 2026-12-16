@@ -92,7 +92,9 @@ export function ProjectsFilters({ filters, tags }: Props) {
             <Popover.Content size="1" align="start">
               <CheckboxGroup.Root aria-label="Status" value={status} onValueChange={(values) => setStatus(statuses.filter((item) => values.includes(item)))}>
                 {statuses.map((item) => (
-                  <CheckboxGroup.Item key={item} value={item}>{item}</CheckboxGroup.Item>
+                  <CheckboxGroup.Item key={item} value={item}>
+                    {item}
+                  </CheckboxGroup.Item>
                 ))}
               </CheckboxGroup.Root>
             </Popover.Content>

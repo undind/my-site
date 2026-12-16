@@ -111,6 +111,9 @@ describe("Body and article layout", () => {
     const body = doc(heading(2, "One"), heading(2, "Two"), heading(3, "Deep"), heading(2, "Three"), heading(2, "Four"), paragraph("x".repeat(40)));
     const html = render(element(BlogArticle, article({ post: { body } })));
     assert.match(html, /<nav class="toc" aria-labelledby="article-contents">/);
+    assert.equal(three.includes("layoutWithToc"), false, "short articles keep the single reading column");
+    assert.match(html, /class="layout layoutWithToc"/, "the contents list moves next to the text on wide screens");
+    assert.match(html, /<nav class="toc" aria-labelledby="article-contents">([\s\S]*?)<div class="articleBody">/, "the contents stay before the body for narrow screens");
     const ids = getBlogHeadings(body)
       .filter((entry) => entry.level === 2)
       .map((entry) => entry.id);

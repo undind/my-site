@@ -36,7 +36,7 @@ export default function LanguageSwitcher({ lang, unavailableLabel }: { lang: Loc
                 {labels[locale]}
               </Text>
             ) : (
-              <Link href={href} aria-current={isActive ? "true" : undefined} className={cn("hover:text-(--color-gold-light)", { "text-(--color-gold)": isActive })}>
+              <Link href={href} aria-current={isActive ? "true" : undefined} className={cn("hover:text-(--navbar-accent)", { "text-(--navbar-accent-strong)": isActive })}>
                 {labels[locale]}
               </Link>
             )}

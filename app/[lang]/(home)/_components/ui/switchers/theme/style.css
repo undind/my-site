@@ -3,7 +3,7 @@
   align-items: center;
   border-radius: 6px;
   background-color: var(--color-dark-medium);
-  color: var(--color-grey-light);
+  color: var(--navbar-muted);
   padding: 2px;
   min-height: 28px;
 }
@@ -11,7 +11,7 @@
 .switcher-theme-toggler__item {
   cursor: pointer;
   padding: 4px 10px;
-  color: var(--color-grey-light);
+  color: var(--navbar-muted);
   border-radius: 4px;
 }
 
@@ -21,5 +21,5 @@
 
 .switcher-theme-toggler__item[data-state="on"] {
   background-color: var(--color-gold-dark);
-  color: var(--color-gold);
+  color: var(--navbar-accent-strong);
 }

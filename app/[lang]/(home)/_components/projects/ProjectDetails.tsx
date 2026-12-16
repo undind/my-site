@@ -64,7 +64,7 @@ export function ProjectDetails({ project, lang, demoLabel, repositoryLabel, miss
             </Button>
           )}
         </Flex>
-        <Box mt="8" className=" text-[17px] leading-8 text-(--color-secondary)">
+        <Box mt="8" className="text-[17px] leading-8 text-(--color-secondary)">
           <div lang={project.sourceLocale ?? lang} className={styles.content} dangerouslySetInnerHTML={{ __html: cleanDescription(project.description) }} />
         </Box>
       </article>

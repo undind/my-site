@@ -74,13 +74,5 @@ export default async function ProjectPage({ params }: PageProps<"/[lang]/project
   if (!project) notFound();
   if (legacyProjectSlugs[slug] && project.slug !== slug) redirect(`/${lang}/projects/${project.slug}`);
 
-  return (
-    <ProjectDetails
-      project={project}
-      lang={lang}
-      demoLabel={dict.projects.demo}
-      repositoryLabel={dict.projects.repository}
-      missingCoverLabel={dict.projects.missing_cover}
-    />
-  );
+  return <ProjectDetails project={project} lang={lang} demoLabel={dict.projects.demo} repositoryLabel={dict.projects.repository} missingCoverLabel={dict.projects.missing_cover} />;
 }

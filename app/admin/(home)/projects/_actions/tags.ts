@@ -18,9 +18,7 @@ export type TagActionResult =
       message: string;
     };
 
-export async function createTagAction(
-  name: string,
-): Promise<TagActionResult> {
+export async function createTagAction(name: string): Promise<TagActionResult> {
   await requireAuth();
 
   const parsed = createTagSchema.safeParse({ name });
@@ -58,10 +56,7 @@ export async function createTagAction(
     revalidatePath("/admin/projects");
     return { success: true, tag };
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return {
         success: false,
         message: "A tag with this name or slug already exists.",
@@ -77,9 +72,7 @@ export async function createTagAction(
   }
 }
 
-export async function deleteTagAction(
-  tagId: string,
-): Promise<{ success: boolean; message?: string }> {
+export async function deleteTagAction(tagId: string): Promise<{ success: boolean; message?: string }> {
   await requireAuth();
 
   if (!tagId || tagId.length > 100) {

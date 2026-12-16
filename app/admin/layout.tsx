@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 
 import { Theme } from "@radix-ui/themes";
-import { Toaster } from 'sonner';
+import { Toaster } from "sonner";
 
 import "@/app/admin/style.css";
 

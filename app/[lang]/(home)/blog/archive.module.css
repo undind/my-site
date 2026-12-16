@@ -27,6 +27,17 @@
   min-width: 0;
 }
 
+.cover {
+  display: block;
+  width: 100%;
+  /* Matches the sizes hint in the list markup so the phone and desktop crops stay sharp. */
+  max-width: min(100%, 40rem);
+  height: auto;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--color-dark);
+  border-radius: 0.5rem;
+}
+
 .title {
   max-width: 30ch;
   font-size: clamp(1.5rem, 3vw, 2.125rem);

@@ -54,6 +54,7 @@ type Props = {
 
 export function BlogArticle({ lang, post, labels, topicLabels, nextPost, preview = false, hasUnpublishedChanges = false, backHref }: Props) {
   const headings = getBlogHeadings(post.body).filter((heading) => heading.level === 2);
+  const showToc = headings.length >= 4;
   const cover = getBlogAsset(post.coverKey ?? "");
   const readingTime = localizeReadingTime(labels.reading_time, post.readingTime);
 
@@ -69,48 +70,50 @@ export function BlogArticle({ lang, post, labels, topicLabels, nextPost, preview
           </Link>
         </Flex>
       )}
-      <article lang={lang} className={`${styles.article} py-32 md:py-42`}>
-        <div className={styles.readingColumn}>
-          {!preview && (
-            <Link className={styles.backLink} href={getBlogArchiveHref(lang)}>
-              ← {labels.back}
-            </Link>
-          )}
-          <Heading as="h1" size={{ initial: "7", md: "9" }} mt="5">
-            {post.title}
-          </Heading>
-          <Text as="p" className={styles.summary}>
-            {post.summary}
-          </Text>
-          <div className={styles.meta}>
-            <span>
-              {labels.author} {post.author}
-            </span>
-            <span>
-              {labels.published} <time dateTime={post.firstPublishedAt.toISOString()}>{formatBlogDate(post.firstPublishedAt, lang)}</time>
-            </span>
-            {post.revisedAt && post.revisedAt.getTime() > post.firstPublishedAt.getTime() && (
-              <span>
-                {labels.revised} <time dateTime={post.revisedAt.toISOString()}>{formatBlogDateTime(post.revisedAt, lang)}</time>
-              </span>
+      <article lang={lang} className={`${styles.article} pt-12 pb-16 md:py-42`}>
+        <div className={`${styles.layout} ${showToc ? styles.layoutWithToc : ""}`}>
+          <div className={styles.header}>
+            {!preview && (
+              <Link className={styles.backLink} href={getBlogArchiveHref(lang)}>
+                ← {labels.back}
+              </Link>
             )}
-            <span>{readingTime}</span>
-          </div>
-          {!!post.topics.length && (
-            <div className={styles.topics}>
-              {post.topics.map((topic) => (
-                <Link
-                  key={topic}
-                  href={getBlogArchiveHref(lang, 1, topic)}
-                  className="rounded-sm border border-(--color-dark) bg-(--color-gold-dark) px-2.5 py-1 font-(family-name:--font-geist-mono) text-[12px] text-(--color-blog-label) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--color-blog-label)"
-                >
-                  {topicLabels[topic as BlogTopic] ?? topic}
-                </Link>
-              ))}
+            <Heading as="h1" size={{ initial: "7", md: "9" }} mt="5">
+              {post.title}
+            </Heading>
+            <Text as="p" className={styles.summary}>
+              {post.summary}
+            </Text>
+            <div className={styles.meta}>
+              <span>
+                {labels.author} {post.author}
+              </span>
+              <span>
+                {labels.published} <time dateTime={post.firstPublishedAt.toISOString()}>{formatBlogDate(post.firstPublishedAt, lang)}</time>
+              </span>
+              {post.revisedAt && post.revisedAt.getTime() > post.firstPublishedAt.getTime() && (
+                <span>
+                  {labels.revised} <time dateTime={post.revisedAt.toISOString()}>{formatBlogDateTime(post.revisedAt, lang)}</time>
+                </span>
+              )}
+              <span>{readingTime}</span>
             </div>
-          )}
-          {cover && <Image src={cover.image} alt={post.coverAlt ?? ""} sizes="(max-width: 768px) 100vw, 68ch" className={styles.cover} />}
-          {headings.length >= 4 && (
+            {!!post.topics.length && (
+              <div className={styles.topics}>
+                {post.topics.map((topic) => (
+                  <Link
+                    key={topic}
+                    href={getBlogArchiveHref(lang, 1, topic)}
+                    className="rounded-sm border border-(--color-dark) bg-(--color-gold-dark) px-2.5 py-1 font-(family-name:--font-geist-mono) text-[12px] text-(--color-blog-label) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--color-blog-label)"
+                  >
+                    {topicLabels[topic as BlogTopic] ?? topic}
+                  </Link>
+                ))}
+              </div>
+            )}
+            {cover && <Image src={cover.image} alt={post.coverAlt ?? ""} sizes="(max-width: 768px) 100vw, 68ch" className={styles.cover} />}
+          </div>
+          {showToc && (
             <nav className={styles.toc} aria-labelledby="article-contents">
               <Text as="div" id="article-contents" className={styles.tocTitle}>
                 {labels.contents}

@@ -76,13 +76,47 @@ describe("Redirects and errors", () => {
 
     await assert.rejects(BlogPage({ params: Promise.resolve({ lang: "de" }), searchParams: Promise.resolve({}) }), digest(NOT_FOUND));
   });
+  test("an empty topic archive names the active topic and offers all topics", async () => {
+    prisma.blogPublication.findMany.mockResolvedValue([]);
+    prisma.blogPublication.count.mockResolvedValue(0);
+    const html = render(await BlogPage({ params: Promise.resolve({ lang: "ru" }), searchParams: Promise.resolve({ topic: "vue" }) }));
+    assert.match(html, /Опубликованных статей по этой теме пока нет/);
+    assert.match(html, />Vue</, "the filtered topic stays visible");
+    assert.match(html, /<a href="\/ru\/blog"[^>]*>Все темы<\/a>/, "the filter can be dropped in one click");
+    assert.match(html, /href="\/en\/blog"/, "the other language archive stays reachable");
+    assert.doesNotMatch(html, /Опубликованных статей пока нет/, "a filtered archive is not reported as an empty blog");
+  });
+  test("the archive shows the active topic next to the articles and keeps it while paging", async () => {
+    prisma.blogPublication.findMany.mockResolvedValue(
+      Array.from({ length: 8 }, (_, index) => ({
+        postId: `post-${index}`,
+        locale: "en",
+        title: `Article ${index}`,
+        summary: `Summary ${index}`,
+        readingTime: 1,
+        coverKey: null,
+        coverAlt: "",
+        topics: ["react" as const],
+        firstPublishedAt: FIRST,
+        revisedAt: null,
+        post: { id: `post-${index}`, slug: `slug-${index}`, publishedAt: FIRST },
+      })),
+    );
+    prisma.blogPublication.count.mockResolvedValue(20);
+    const html = render(await BlogPage({ params: Promise.resolve({ lang: "en" }), searchParams: Promise.resolve({ topic: "react" }) }));
+    assert.match(html, />React</);
+    assert.match(html, /<a href="\/en\/blog"[^>]*>All topics<\/a>/);
+    assert.match(html, /href="\/en\/blog\?topic=react&amp;page=2" rel="next"/, "paging keeps the topic");
+    assert.doesNotMatch(html, /href="\/en\/blog\?topic=react&amp;page=0"/);
+  });
   test("the article page redirects to the other public edition, returns 404 when nothing is public and renders escaped JSON-LD", async () => {
+    const previousSiteUrl = process.env.SITE_URL;
     const hostile = { ...edition(), title: "</script><script>alert(1)</script>" };
     prisma.blogPost.findFirst.mockResolvedValue(publishedPost([hostile]));
     prisma.blogPublication.findFirst.mockResolvedValue(null);
     let html = "";
     const messages = await captureErrors(async () => {
-      html = render(await BlogDetailPage({ params: Promise.resolve({ lang: "en", slug: "stable-slug" }), searchParams: Promise.resolve({}) }));
+      html = render(await withSiteUrl(() => BlogDetailPage({ params: Promise.resolve({ lang: "en", slug: "stable-slug" }), searchParams: Promise.resolve({}) })));
     });
     assert.equal(messages.length, 0);
     assert.match(html, /<article lang="en"/);
@@ -95,9 +129,10 @@ describe("Redirects and errors", () => {
     assert.equal(jsonLd.headline, hostile.title);
     assert.equal(jsonLd.author.name, "Sergey Antonov");
     assert.equal(jsonLd.datePublished, FIRST.toISOString());
-    // Without SITE_URL the development origin is used; production requires SITE_URL (covered by the plan contract tests).
-    assert.equal(jsonLd.mainEntityOfPage, "http://localhost:3000/en/blog/stable-slug");
+    // The test pins SITE_URL itself, so a developer shell that exports SITE_URL cannot change the expectation.
+    assert.equal(jsonLd.mainEntityOfPage, `${ORIGIN}/en/blog/stable-slug`);
     assert.equal(jsonLd.keywords, "React");
+    assert.equal(process.env.SITE_URL, previousSiteUrl, "the test restores SITE_URL after rendering");
 
     resetTestState();
     prisma.blogPost.findFirst.mockResolvedValue(publishedPost([edition({ locale: "ru" })]));
