@@ -20,7 +20,7 @@ export function NavMain() {
             ?.filter((item) => item.sidebar)
             .map((item) => (
               <SidebarMenuItem key={item.key}>
-                <Link href={item.href} onClick={guardNavigation}>
+                <Link href={item.href} onNavigate={guardNavigation}>
                   <SidebarMenuButton tooltip={capitalize(item.key)} isActive={currentPath.includes(item.href)}>
                     {item.icon && <item.icon />}
                     <span>{capitalize(item.key)}</span>

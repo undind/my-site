@@ -33,7 +33,7 @@ describe("Access and visibility", () => {
     assert.match(changed, /Русский заголовок/);
     assert.match(changed, /Enough useful article text/, "preview and live rendering use the same article component");
     assert.match(changed, /Автор: Сергей Антонов/);
-    assert.match(changed, /href="\/admin\/blog\/edit\/post-1"/);
+    assert.match(changed, /href="\/admin\/blog\/edit\/post-1\?lang=ru"/, "returning from the preview keeps the language being previewed");
     assert.match(changed, /<a href="\?lang=en"[^>]*>EN<\/a>/);
     assert.match(changed, /href="\?lang=ru" aria-current="page"[^>]*>RU<\/a>/);
 

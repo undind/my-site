@@ -3,7 +3,7 @@ import "../setup/pages";
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 
-import { archiveBlogAction, createBlogAction, publishBlogAction, saveBlogAction, withdrawBlogAction } from "@/app/admin/(home)/blog/_actions";
+import { archiveBlogAction, createBlogAction, publishBlogAction, refreshBlogEditorAction, saveBlogAction, withdrawBlogAction } from "@/app/admin/(home)/blog/_actions";
 import { Prisma } from "@/generated/prisma/client";
 import { blogVersionSchema, blogVersionsSchema, saveBlogSchema } from "@/lib/validations/admin/blog";
 
@@ -29,7 +29,8 @@ describe("Draft recovery and revalidation", () => {
     await assert.rejects(publishBlogAction("post-1", "en", 1, "stable-slug"), anonymous);
     await assert.rejects(withdrawBlogAction("post-1", "en"), anonymous);
     await assert.rejects(archiveBlogAction("post-1"), anonymous);
-    assert.equal(prisma.$transaction.calls.length + prisma.blogPost.create.calls.length, 0);
+    await assert.rejects(refreshBlogEditorAction("post-1"), anonymous);
+    assert.equal(prisma.$transaction.calls.length + prisma.blogPost.create.calls.length + prisma.blogPost.findFirst.calls.length, 0);
 
     resetTestState();
     assert.deepEqual(await createBlogAction({ slug: "bad slug!", editions: { en: completeEdition(), ru: completeEdition() } }), {
@@ -223,6 +224,7 @@ describe("Validation and ownership failures", () => {
     assert.deepEqual(await withdrawBlogAction("", "en"), { success: false, message: "Invalid withdrawal request." });
     assert.deepEqual(await withdrawBlogAction("post-1", "de" as "en"), { success: false, message: "Invalid withdrawal request." });
     assert.deepEqual(await archiveBlogAction(""), { success: false, message: "Invalid article identifier." });
+    assert.deepEqual(await refreshBlogEditorAction(""), { success: false, message: "Invalid article identifier." });
     assert.equal(queryLog.length, 0);
   });
   test("create and publish actions surface invalid media as field errors and log unexpected failures safely", async () => {
@@ -284,6 +286,43 @@ describe("Validation and ownership failures", () => {
     const result = await saveBlogAction("post-1", input(), "stable-slug", { en: 1, ru: 1 }, null as unknown as ("en" | "ru")[], false);
     assert.deepEqual(result, { success: false, message: "Invalid draft changes." });
     assert.equal(prisma.$transaction.calls.length, 0);
+  });
+  test("refresh action returns fresh scoped editor state, reports missing articles and logs failures safely", async () => {
+    const publishedAt = new Date("2026-03-05T10:00:00Z");
+    prisma.blogPost.findFirst.mockResolvedValue(
+      postRow({
+        slug: "refreshed-slug",
+        publishedAt,
+        drafts: [completeDraft({ version: 2, title: "Fresh EN" }), completeDraft({ locale: "ru", version: 3, title: "Свежий RU" })],
+        publications: [publicationRow({ sourceDraftVersion: 1, firstPublishedAt: publishedAt })],
+      }),
+    );
+    const ok = await refreshBlogEditorAction("post-1");
+    assert.equal(ok.success, true);
+    assert.equal(ok.state?.values.slug, "refreshed-slug");
+    assert.equal(ok.state?.values.editions.en.title, "Fresh EN");
+    assert.equal(ok.state?.values.editions.ru.title, "Свежий RU");
+    assert.deepEqual(ok.state?.versions, { en: 2, ru: 3 });
+    assert.equal(ok.state?.slugLocked, true);
+    assert.equal(ok.state?.archived, false);
+    assert.deepEqual(ok.state?.publications, [{ locale: "en", sourceDraftVersion: 1, withdrawnAt: null }]);
+
+    resetTestState();
+    prisma.blogPost.findFirst.mockResolvedValue(null);
+    assert.deepEqual(await refreshBlogEditorAction("post-1"), { success: false, message: "Article not found." });
+
+    resetTestState();
+    prisma.blogPost.findFirst.mockRejectedValue(new Error("ECONNREFUSED while reading secret draft text"));
+    const logged = await captureErrors(async () => {
+      assert.deepEqual(await refreshBlogEditorAction("post-1"), { success: false, message: "Could not refresh the article. Your unsaved edits are still here." });
+    });
+    assert.equal(logged.length, 1);
+    const [label, details] = logged[0] as [string, Record<string, string>];
+    assert.equal(label, "Blog action failed");
+    assert.equal(details.operation, "refresh");
+    assert.equal(details.code, "UNKNOWN");
+    assert.match(details.requestId, /^[0-9a-f-]{36}$/);
+    assert.doesNotMatch(JSON.stringify(logged), /secret draft text/);
   });
 });
 

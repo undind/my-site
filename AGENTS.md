@@ -39,3 +39,14 @@ RTK (Rust Token Killer) is a CLI proxy that filters command output to save token
 - `rtk discover` — find past commands RTK could have condensed.
 
 <!-- /rtk-instructions -->
+## Context Efficiency
+
+- Prefer RTK for supported shell commands.
+- Use git diff --stat before reading full diffs.
+- Avoid full diffs of dependency lock files.
+- Prefer targeted file reads and searches.
+- Use Codebase Memory MCP for complex
+  architecture and dependency exploration.
+- Avoid repeated searches for known symbols.
+- Retrieve raw output when exact diagnostics
+  or source code are required.

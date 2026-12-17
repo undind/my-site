@@ -80,9 +80,9 @@ export default async function BlogPage({ params, searchParams }: PageProps<"/[la
             <Heading as="h1" size="9">
               {dict.blog.page_heading}
             </Heading>
-            <Link href={`/${lang}/blog/feed.xml`} className="font-(family-name:--font-geist-mono) text-sm text-(--color-blog-label) underline underline-offset-4">
+            <a href={`/${lang}/blog/feed.xml`} className="font-(family-name:--font-geist-mono) text-sm text-(--color-blog-label) underline underline-offset-4">
               {dict.blog.feed}
-            </Link>
+            </a>
           </Flex>
           {topic && (
             <Flex align="center" gap="3" wrap="wrap" mt="5">

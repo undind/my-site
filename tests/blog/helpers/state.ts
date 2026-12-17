@@ -33,7 +33,7 @@ const authModule = require("../../helpers/stubs/auth-state.cjs") as {
 };
 const revalidateModule = require("../../helpers/stubs/revalidate-log.cjs") as string[];
 const navigationModule = require("../../helpers/stubs/navigation-state.cjs") as {
-  state: { pathname: string; search: string };
+  state: { pathname: string; search: string; pushes: string[] };
 };
 
 export const AUTHOR_ID = "author-1";
@@ -49,4 +49,5 @@ export function resetTestState(user: { id: string } | null = { id: AUTHOR_ID }) 
   revalidatedPaths.splice(0, revalidatedPaths.length);
   navigationState.pathname = "/";
   navigationState.search = "";
+  navigationState.pushes.length = 0;
 }

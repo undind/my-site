@@ -16,28 +16,39 @@ function activeCount(filters: Pick<BlogFilters, "status" | "language" | "limit">
   return filters.status.length + filters.language.length + (filters.limit === 10 ? 0 : 1);
 }
 
+/** The choices the popover edits until Apply commits them to the URL. */
+function appliedChoices(filters: BlogFilters) {
+  return { status: filters.status, language: filters.language, limit: String(filters.limit) };
+}
+
 export function BlogFiltersForm({ filters }: { filters: BlogFilters }) {
   const router = useRouter();
   const [search, setSearch] = useState(filters.search);
-  const [status, setStatus] = useState(filters.status);
-  const [language, setLanguage] = useState(filters.language);
-  const [limit, setLimit] = useState(String(filters.limit));
   const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(() => appliedChoices(filters));
   const [isPending, startTransition] = useTransition();
-  const active = activeCount({ status, language, limit: Number(limit) });
+  // The badge counts the filters applied in the URL, never the choices still waiting in the popover.
+  const active = activeCount(filters);
+  // A custom page size from the URL stays selectable while it is the applied one.
+  const sizes = Array.from(new Set<number>([...pageSizes, filters.limit])).sort((left, right) => left - right);
+
+  function openChange(next: boolean) {
+    // Opening starts from the applied filters and closing without Apply discards pending choices.
+    setPending(appliedChoices(filters));
+    setOpen(next);
+  }
 
   function apply(event?: FormEvent) {
     event?.preventDefault();
     setOpen(false);
-    startTransition(() => router.push(getAdminBlogHref({ search, status, language, limit: Number(limit), page: 1 }), { scroll: false }));
+    setPending(appliedChoices(filters));
+    startTransition(() => router.push(getAdminBlogHref({ search, status: pending.status, language: pending.language, limit: Number(pending.limit), page: 1 }), { scroll: false }));
   }
 
   function reset() {
     setSearch("");
-    setStatus([]);
-    setLanguage([]);
-    setLimit("10");
     setOpen(false);
+    setPending(appliedChoices({ ...filters, status: [], language: [], limit: 10 }));
     startTransition(() => router.push("/admin/blog", { scroll: false }));
   }
 
@@ -55,7 +66,7 @@ export function BlogFiltersForm({ filters }: { filters: BlogFilters }) {
         <Button type="submit" loading={isPending}>
           Apply
         </Button>
-        <Popover.Root open={open} onOpenChange={setOpen}>
+        <Popover.Root open={open} onOpenChange={openChange}>
           <Popover.Trigger>
             <Button type="button" variant="surface" aria-label={`Filters${active ? `, ${active} active` : ""}`}>
               {active ? `Filters (${active})` : "Filters"}
@@ -67,7 +78,11 @@ export function BlogFiltersForm({ filters }: { filters: BlogFilters }) {
                 <Text size="2" weight="medium" as="div" mb="1">
                   Status
                 </Text>
-                <CheckboxGroup.Root aria-label="Status" value={status} onValueChange={(values) => setStatus(statuses.filter((item) => values.includes(item)))}>
+                <CheckboxGroup.Root
+                  aria-label="Status"
+                  value={pending.status}
+                  onValueChange={(values) => setPending((current) => ({ ...current, status: statuses.filter((item) => values.includes(item)) }))}
+                >
                   {statuses.map((item) => (
                     <CheckboxGroup.Item key={item} value={item}>
                       {item}
@@ -79,7 +94,11 @@ export function BlogFiltersForm({ filters }: { filters: BlogFilters }) {
                 <Text size="2" weight="medium" as="div" mb="1">
                   Language
                 </Text>
-                <CheckboxGroup.Root aria-label="Language" value={language} onValueChange={(values) => setLanguage(languages.filter((item) => values.includes(item)))}>
+                <CheckboxGroup.Root
+                  aria-label="Language"
+                  value={pending.language}
+                  onValueChange={(values) => setPending((current) => ({ ...current, language: languages.filter((item) => values.includes(item)) }))}
+                >
                   {languages.map((item) => (
                     <CheckboxGroup.Item key={item} value={item}>
                       {item.toUpperCase()}
@@ -93,10 +112,10 @@ export function BlogFiltersForm({ filters }: { filters: BlogFilters }) {
                     Per page
                   </Text>
                 </label>
-                <Select.Root value={limit} onValueChange={setLimit}>
+                <Select.Root value={pending.limit} onValueChange={(value) => setPending((current) => ({ ...current, limit: value }))}>
                   <Select.Trigger id="blog-limit" />
                   <Select.Content>
-                    {pageSizes.map((size) => (
+                    {sizes.map((size) => (
                       <Select.Item key={size} value={String(size)}>
                         {size}
                       </Select.Item>
@@ -108,7 +127,7 @@ export function BlogFiltersForm({ filters }: { filters: BlogFilters }) {
                 <Button type="button" onClick={() => apply()}>
                   Apply
                 </Button>
-                <Button type="button" variant="surface" color="gray" onClick={reset} disabled={!active && !search}>
+                <Button type="button" variant="surface" color="gray" onClick={reset} disabled={!active && !search && !filters.search}>
                   Reset
                 </Button>
               </Flex>

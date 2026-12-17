@@ -8,11 +8,10 @@ import { ProjectsFilters } from "@/app/admin/_components/projects/filters";
 import { ProjectsPagination } from "@/app/admin/_components/projects/pagination";
 import ProjectsTable from "@/app/admin/_components/projects/table";
 import { ProjectTagsDialog } from "@/app/admin/(home)/projects/_dialogs/project-tags";
-import { getProjectsHref } from "@/app/admin/(home)/projects/_utils/search-params";
 import { getRouteByKey } from "@/app/admin/constants/routes";
 import { getProjects } from "@/lib/queries/projects";
 import { getTags } from "@/lib/queries/tag";
-import { parseProjectFilters } from "@/lib/validations/admin/project/filters";
+import { getProjectsHref, parseProjectFilters } from "@/lib/validations/admin/project/filters";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ProjectStatus } from "@/generated/prisma/client";
+import { ProjectStatus } from "@/generated/prisma/enums";
 
 const statusSchema = z.enum(Object.values(ProjectStatus || {}));
 
@@ -19,9 +19,14 @@ export const projectFiltersSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(100)).default([]),
 });
 
+export type ProjectFilters = z.infer<typeof projectFiltersSchema>;
+
+/** The order the filter popover lists statuses in. */
+export const projectStatusOptions: readonly ProjectFilters["status"][number][] = ["DRAFT", "PUBLISHED", "ARCHIVED"];
+
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
-export function parseProjectFilters(params: RawSearchParams) {
+export function parseProjectFilters(params: RawSearchParams): ProjectFilters {
   const parseParam = <T>(schema: z.ZodType<T>, value: unknown, fallback: T): T => {
     const result = schema.safeParse(value);
     return result.success ? result.data : fallback;
@@ -39,4 +44,21 @@ export function parseProjectFilters(params: RawSearchParams) {
   });
 }
 
-export type ProjectFilters = z.infer<typeof projectFiltersSchema>;
+/** Everything that is not the search box, counted for the "Filters" button badge. */
+export function countProjectFilters(filters: Pick<ProjectFilters, "status" | "tags" | "limit">) {
+  return filters.status.length + filters.tags.length + (filters.limit === 10 ? 0 : 1);
+}
+
+export function getProjectsHref(filters: ProjectFilters, page = filters.page) {
+  const params = new URLSearchParams();
+  const search = filters.search.trim();
+
+  if (search) params.set("search", search);
+  filters.status.forEach((status) => params.append("status", status));
+  filters.tags.forEach((tag) => params.append("tags", tag));
+  if (filters.limit !== 10) params.set("limit", String(filters.limit));
+  if (page > 1) params.set("page", String(page));
+
+  const query = params.toString();
+  return `/admin/projects${query ? `?${query}` : ""}`;
+}

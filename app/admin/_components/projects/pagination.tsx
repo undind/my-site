@@ -2,9 +2,8 @@ import Link from "next/link";
 
 import { Button, Flex, Text } from "@radix-ui/themes";
 
-import { getProjectsHref } from "@/app/admin/(home)/projects/_utils/search-params";
 import { type ProjectPagination } from "@/lib/queries/types";
-import { type ProjectFilters } from "@/lib/validations/admin/project/filters";
+import { getProjectsHref, type ProjectFilters } from "@/lib/validations/admin/project/filters";
 
 type Props = {
   filters: ProjectFilters;

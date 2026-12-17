@@ -1,4 +1,4 @@
-import { type Locale, locales } from "@/app/[lang]/locales";
+import { hasLocale, type Locale, locales } from "@/app/[lang]/locales";
 import type { BlogDocument, BlogNode } from "@/lib/blog-content";
 
 export type BlogEditionSummary = {
@@ -41,4 +41,41 @@ export function isBlankBlogEdition(edition: { title?: string | null; summary?: s
 export function pickBlogEdition<T extends BlogEditionSummary>(editions: readonly T[], preference: readonly Locale[] = locales): T | undefined {
   const ordered = preference.map((locale) => editions.find((edition) => edition.locale === locale)).filter((edition): edition is T => !!edition);
   return ordered.find((edition) => filled(edition.title)) ?? ordered.find((edition) => !isBlankBlogEdition(edition)) ?? ordered[0];
+}
+
+/**
+ * The language an admin editor or preview opens with. An explicit supported language always wins,
+ * even when that translation is still empty; otherwise the same fallback the table uses for the
+ * headline it shows picks the translation.
+ */
+export function adminBlogLocale(editions: readonly BlogEditionSummary[], requested?: string | null): Locale {
+  if (requested && hasLocale(requested)) return requested;
+  return pickBlogEdition(editions, adminBlogLocalePreference)?.locale ?? locales[0];
+}
+
+export type BlogEditionStatus = "live" | "withdrawn" | "draft" | "empty";
+export const blogEditionStatusLabels: Record<BlogEditionStatus, string> = { live: "Live", withdrawn: "Withdrawn", draft: "Draft", empty: "Empty" };
+
+export type BlogEditionState = {
+  status: BlogEditionStatus;
+  live: boolean;
+  /** The saved draft is ahead of its publication: saved changes await publication. */
+  changed: boolean;
+};
+
+type BlogEditionStateInput = {
+  draft?: { title?: string | null; summary?: string | null; body?: unknown; version: number } | null;
+  publication?: { sourceDraftVersion: number; withdrawnAt: Date | null } | null;
+  archived?: boolean;
+};
+
+/**
+ * One rule for the admin table and the editor: a publication that is not withdrawn on an unarchived
+ * post is live, any other publication is withdrawn, a started draft is a draft and anything else is
+ * empty. `changed` only covers saved drafts; unsaved local edits are tracked by the editor.
+ */
+export function getBlogEditionState({ draft, publication, archived = false }: BlogEditionStateInput): BlogEditionState {
+  const live = !!publication && !publication.withdrawnAt && !archived;
+  const status: BlogEditionStatus = live ? "live" : publication ? "withdrawn" : draft && !isBlankBlogEdition(draft) ? "draft" : "empty";
+  return { status, live, changed: !!draft && !!publication && draft.version > publication.sourceDraftVersion };
 }

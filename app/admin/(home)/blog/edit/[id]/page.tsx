@@ -3,41 +3,26 @@ import { notFound } from "next/navigation";
 
 import { Container, Flex, Heading, Text } from "@radix-ui/themes";
 
-import type { Locale } from "@/app/[lang]/locales";
+import { locales } from "@/app/[lang]/locales";
 import { BlogForm } from "@/app/admin/_components/blog/form";
-import type { BlogDocument } from "@/lib/blog-content";
+import { adminBlogLocale, adminBlogLocalePreference, pickBlogEdition } from "@/lib/blog-edition";
 import { getBlogAssetOptions } from "@/lib/blog-media";
+import { blogEditorState } from "@/lib/blog-recovery";
 import { getBlogPost } from "@/lib/queries/blog";
-import type { SaveBlogInput } from "@/lib/validations/admin/blog";
 
 export const metadata: Metadata = { title: "Admin - Edit article", robots: { index: false, follow: false } };
 
-export default async function EditBlogPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function EditBlogPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ lang?: string }> }) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const post = await getBlogPost(id);
   if (!post) notFound();
-  const initialValues: SaveBlogInput = {
-    slug: post.slug,
-    editions: Object.fromEntries(
-      (["en", "ru"] as const).map((locale) => {
-        const draft = post.drafts.find((item) => item.locale === locale)!;
-        return [
-          locale,
-          {
-            title: draft.title,
-            summary: draft.summary,
-            body: draft.body as unknown as BlogDocument,
-            coverKey: draft.coverKey ?? "",
-            coverAlt: draft.coverAlt,
-            seoTitle: draft.seoTitle,
-            seoDescription: draft.seoDescription,
-            topics: draft.topics as SaveBlogInput["editions"][Locale]["topics"],
-          },
-        ];
-      }),
-    ) as SaveBlogInput["editions"],
-  };
-  const title = post.drafts.find((draft) => draft.locale === "en")?.title || post.drafts.find((draft) => draft.locale === "ru")?.title || post.slug;
+  const editor = blogEditorState(post);
+  const drafts = new Map(post.drafts.map((draft) => [draft.locale, draft]));
+  // The link from the table carries the language it shows; a direct link falls back to the same
+  // translation the table and the preview pick, while an explicit language is kept even if empty.
+  const requested = adminBlogLocale(post.drafts, query.lang);
+  const initialLocale = drafts.has(requested) ? requested : (pickBlogEdition(post.drafts, adminBlogLocalePreference)?.locale ?? locales[0]);
+  const title = pickBlogEdition(post.drafts, adminBlogLocalePreference)?.title || post.slug;
 
   return (
     <Container size="3" px="4" py="4">
@@ -52,11 +37,12 @@ export default async function EditBlogPage({ params }: { params: Promise<{ id: s
       <BlogForm
         mode="edit"
         postId={post.id}
-        initialValues={initialValues}
-        initialVersions={Object.fromEntries(post.drafts.map((draft) => [draft.locale, draft.version])) as Record<Locale, number>}
-        publications={post.publications}
-        slugLocked={post.publishedAt !== null}
-        archived={post.archivedAt !== null}
+        initialLocale={initialLocale}
+        initialValues={editor.values}
+        initialVersions={editor.versions}
+        publications={editor.publications}
+        slugLocked={editor.slugLocked}
+        archived={editor.archived}
         assetOptions={getBlogAssetOptions()}
       />
     </Container>

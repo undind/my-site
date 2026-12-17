@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 
 import { type Locale, locales } from "@/app/[lang]/locales";
 import { requireAuth } from "@/lib/auth-server";
+import { type BlogEditorState, blogEditorState } from "@/lib/blog-recovery";
 import { AppError } from "@/lib/db/errors";
 import { archiveBlogPost, createBlogPost, getBlogPost, publishBlogPost, saveBlogPost, withdrawBlogEdition } from "@/lib/queries/blog";
 import { blogIdSchema, blogLocaleSchema, blogVersionSchema, blogVersionsSchema, type SaveBlogInput, saveBlogSchema } from "@/lib/validations/admin/blog";
@@ -142,5 +143,24 @@ export async function archiveBlogAction(id: string): Promise<BlogActionResult> {
     return { success: true, message: "Article archived. Publish an edition explicitly to restore it." };
   } catch (error) {
     return actionError(error, "Failed to archive the article.", "archive");
+  }
+}
+
+export type BlogRefreshResult = {
+  success: boolean;
+  message?: string;
+  state?: BlogEditorState;
+};
+
+/** Fresh authenticated article state, fetched before merging a recovery copy onto stale history defaults. */
+export async function refreshBlogEditorAction(id: string): Promise<BlogRefreshResult> {
+  await requireAuth();
+  if (!blogIdSchema.safeParse(id).success) return { success: false, message: "Invalid article identifier." };
+  try {
+    const post = await getBlogPost(id);
+    if (!post) return { success: false, message: "Article not found." };
+    return { success: true, state: blogEditorState(post) };
+  } catch (error) {
+    return actionError(error, "Could not refresh the article. Your unsaved edits are still here.", "refresh");
   }
 }

@@ -3,6 +3,7 @@ import "../setup/pages";
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 
+import { BlogFiltersForm } from "@/app/admin/_components/blog/filters";
 import { BlogPagination as AdminBlogPagination } from "@/app/admin/_components/blog/pagination";
 import { BlogTable } from "@/app/admin/_components/blog/table";
 import { parseBlogFilters } from "@/lib/validations/admin/blog-filters";
@@ -30,7 +31,7 @@ function rowFor(view: string, tag: "tr" | "li", id: string) {
     .split(`<${tag}`)
     .slice(1)
     .map((chunk) => `<${tag}${chunk.split(`</${tag}>`)[0]}`);
-  const row = chunks.find((chunk) => chunk.includes(`/admin/blog/edit/${id}"`));
+  const row = chunks.find((chunk) => chunk.includes(`/admin/blog/edit/${id}"`) || chunk.includes(`/admin/blog/edit/${id}?`));
   assert.ok(row, `a ${tag} row for ${id} exists`);
   return row!;
 }
@@ -112,7 +113,7 @@ describe("Publication badges", () => {
 });
 
 describe("Preview links", () => {
-  test("the preview link carries the language of the translation the table shows", () => {
+  test("the preview and edit links carry the language of the translation the table shows", () => {
     const items = [
       postRow({ id: "english", slug: "english", drafts: [completeDraft({ postId: "english", title: "English headline" }), draftRow({ postId: "english", locale: "ru" })] }),
       postRow({ id: "russian", slug: "russian", drafts: [draftRow({ postId: "russian" }), completeDraft({ postId: "russian", locale: "ru", title: "Русский заголовок" })] }),
@@ -135,6 +136,11 @@ describe("Preview links", () => {
       assert.match(rowFor(view, tag, "body-only"), /href="\/admin\/blog\/preview\/body-only\?lang=ru"/, "a filled body wins over an empty translation");
       assert.match(rowFor(view, tag, "short-body"), /href="\/admin\/blog\/preview\/short-body\?lang=ru"/, "even a short body wins over a blank Tiptap paragraph");
       assert.match(rowFor(view, tag, "both"), /href="\/admin\/blog\/preview\/both\?lang=en"/, "two filled translations preview the headline the table shows");
+      assert.match(rowFor(view, tag, "english"), /href="\/admin\/blog\/edit\/english\?lang=en"/, "editing opens the same translation as the preview");
+      assert.match(rowFor(view, tag, "russian"), /href="\/admin\/blog\/edit\/russian\?lang=ru"/);
+      assert.match(rowFor(view, tag, "body-only"), /href="\/admin\/blog\/edit\/body-only\?lang=ru"/, "an empty translation with article text is never opened for editing");
+      assert.match(rowFor(view, tag, "short-body"), /href="\/admin\/blog\/edit\/short-body\?lang=ru"/);
+      assert.match(rowFor(view, tag, "both"), /href="\/admin\/blog\/edit\/both\?lang=en"/);
     }
     assert.match(rowFor(cards, "li", "short-body"), /EN Empty/, "an empty Tiptap paragraph counts as empty");
     assert.match(rowFor(cards, "li", "short-body"), /RU Draft/, "a short body counts as a started draft");
@@ -161,6 +167,7 @@ describe("Empty results and pagination", () => {
     const dated = render(element(BlogTable, { items: [noDrafts] as unknown as Items }));
     assert.match(dated, /Mar 5, 2026/, "a post without drafts falls back to its creation date");
     assert.match(dated, /href="\/admin\/blog\/preview\/post-1"/, "a post without drafts previews without a language parameter");
+    assert.match(dated, /href="\/admin\/blog\/edit\/post-1"/, "a post without drafts is edited without a language parameter too");
   });
   test("admin pagination reports result ranges and keeps filter state on navigation links", () => {
     const filters = parseBlogFilters({ limit: "10" });
@@ -177,5 +184,17 @@ describe("Empty results and pagination", () => {
     assert.match(empty, /No articles found/);
     assert.doesNotMatch(empty, /Page 1 of/);
     assert.doesNotMatch(empty, /Previous|Next/);
+  });
+});
+
+describe("Filter badge", () => {
+  test("the badge counts the filters applied in the URL", () => {
+    const applied = render(element(BlogFiltersForm, { filters: parseBlogFilters({ status: "published", limit: "25" }) }));
+    assert.match(applied, /aria-label="Filters, 2 active"/);
+    assert.match(applied, /Filters \(2\)/);
+
+    const none = render(element(BlogFiltersForm, { filters: parseBlogFilters({}) }));
+    assert.match(none, /aria-label="Filters"/);
+    assert.doesNotMatch(none, /Filters \(/);
   });
 });

@@ -4,39 +4,38 @@ import { ExternalLinkIcon, EyeOpenIcon, Pencil1Icon } from "@radix-ui/react-icon
 import { Button, Flex, IconButton, Table, Text } from "@radix-ui/themes";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { adminBlogLocalePreference, isBlankBlogEdition, pickBlogEdition } from "@/lib/blog-edition";
+import { adminBlogLocalePreference, blogEditionStatusLabels, getBlogEditionState, pickBlogEdition } from "@/lib/blog-edition";
 
 export type AdminBlogListItem = Prisma.BlogPostGetPayload<{ include: { drafts: true; publications: true } }>;
 const dateFormatter = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "Europe/Moscow" });
 const editionLocales = ["en", "ru"] as const;
+type EditionLocale = (typeof editionLocales)[number];
 
-type EditionStatus = "live" | "withdrawn" | "draft" | "empty";
-const statusLabels: Record<EditionStatus, string> = { live: "Live", withdrawn: "Withdrawn", draft: "Draft", empty: "Empty" };
-
-function editionState(item: AdminBlogListItem, locale: (typeof editionLocales)[number]) {
+function editionState(item: AdminBlogListItem, locale: EditionLocale) {
   const draft = item.drafts.find((entry) => entry.locale === locale);
   const publication = item.publications.find((entry) => entry.locale === locale);
-  const live = !!publication && !publication.withdrawnAt && !item.archivedAt;
-  const status: EditionStatus = live ? "live" : publication ? "withdrawn" : draft && !isBlankBlogEdition(draft) ? "draft" : "empty";
-  return { draft, publication, live, status, changed: !!draft && !!publication && draft.version > publication.sourceDraftVersion };
+  return { draft, publication, ...getBlogEditionState({ draft, publication, archived: !!item.archivedAt }) };
 }
 
 function articleView(item: AdminBlogListItem) {
   const primary = pickBlogEdition(item.drafts, adminBlogLocalePreference);
   const latest = item.drafts.length ? Math.max(...item.drafts.map((draft) => draft.updatedAt.getTime())) : item.createdAt.getTime();
+  // Preview and Edit open the same translation the table shows a headline for.
+  const language = primary ? `?lang=${primary.locale}` : "";
   return {
     title: primary?.title || item.slug,
-    previewHref: `/admin/blog/preview/${item.id}${primary ? `?lang=${primary.locale}` : ""}`,
+    previewHref: `/admin/blog/preview/${item.id}${language}`,
+    editHref: `/admin/blog/edit/${item.id}${language}`,
     updated: dateFormatter.format(latest),
     live: item.publications.filter((publication) => !publication.withdrawnAt && !item.archivedAt),
   };
 }
 
-function EditionBadges({ item, locale }: { item: AdminBlogListItem; locale: (typeof editionLocales)[number] }) {
+function EditionBadges({ item, locale }: { item: AdminBlogListItem; locale: EditionLocale }) {
   const { live, status, changed } = editionState(item, locale);
   return (
     <>
-      <Text color={live ? "green" : "gray"}>{statusLabels[status]}</Text>
+      <Text color={live ? "green" : "gray"}>{blogEditionStatusLabels[status]}</Text>
       {changed && (
         <Text as="div" size="1" color="amber">
           Unpublished changes
@@ -101,7 +100,7 @@ export function BlogTable({ items }: { items: AdminBlogListItem[] }) {
                         </Link>
                       </IconButton>
                       <IconButton asChild variant="soft" size="1" aria-label={`Edit ${view.title}`}>
-                        <Link href={`/admin/blog/edit/${item.id}`}>
+                        <Link href={view.editHref}>
                           <Pencil1Icon />
                         </Link>
                       </IconButton>
@@ -120,14 +119,14 @@ export function BlogTable({ items }: { items: AdminBlogListItem[] }) {
           return (
             <li key={item.id} className="min-w-0 rounded-md border border-(--gray-6) p-3">
               <Text as="div" weight="medium" className="min-w-0 break-words">
-                <Link href={`/admin/blog/edit/${item.id}`}>{view.title}</Link>
+                <Link href={view.editHref}>{view.title}</Link>
               </Text>
               <Flex align="center" gap="3" wrap="wrap" mt="2">
                 {editionLocales.map((locale) => {
                   const { live, status, changed } = editionState(item, locale);
                   return (
                     <Text key={locale} size="1" color={live ? "green" : "gray"}>
-                      {`${locale.toUpperCase()} ${statusLabels[status]}${changed ? " · Unpublished changes" : ""}`}
+                      {`${locale.toUpperCase()} ${blogEditionStatusLabels[status]}${changed ? " · Unpublished changes" : ""}`}
                     </Text>
                   );
                 })}
@@ -147,7 +146,7 @@ export function BlogTable({ items }: { items: AdminBlogListItem[] }) {
                   <Link href={view.previewHref}>Preview</Link>
                 </Button>
                 <Button asChild size="1" variant="surface" aria-label={`Edit ${view.title}`}>
-                  <Link href={`/admin/blog/edit/${item.id}`}>Edit</Link>
+                  <Link href={view.editHref}>Edit</Link>
                 </Button>
               </Flex>
               <details className="mt-3">

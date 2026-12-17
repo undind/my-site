@@ -20,7 +20,12 @@ module.exports = {
   redirect,
   usePathname: () => state.pathname,
   useSearchParams: () => new URLSearchParams(state.search),
-  useRouter: () => {
-    throw new Error("useRouter is not available outside of the Next.js app router.");
-  },
+  useRouter: () => ({
+    push: (href) => state.pushes.push(href),
+    replace: (href) => state.pushes.push(href),
+    refresh: () => {},
+    back: () => {},
+    forward: () => {},
+    prefetch: () => {},
+  }),
 };

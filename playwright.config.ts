@@ -8,7 +8,9 @@ const database = new URL(url);
 if (!database.username || !database.pathname.slice(1) || database.search) throw new Error("Use a direct PostgreSQL test URL with a user and database.");
 
 export default defineConfig({
-  testDir: "./tests/blog/browser",
+  testDir: "./tests",
+  // Node tests use the *.test.ts suffix, so Playwright only picks up the browser specs.
+  testMatch: "**/*.spec.ts",
   workers: 1,
   use: { baseURL, channel: process.env.PLAYWRIGHT_CHANNEL },
   webServer: {

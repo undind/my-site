@@ -5,133 +5,141 @@ import { useRouter } from "next/navigation";
 
 import { Box, Button, CheckboxGroup, Flex, Popover, Select, Text, TextField } from "@radix-ui/themes";
 
-import { type ProjectTagOption, ProjectTagsSelect } from "@/app/admin/_components/projects/project-tags-select";
-import { getProjectsHref } from "@/app/admin/(home)/projects/_utils/search-params";
-import { ProjectStatus } from "@/generated/prisma/enums";
-import { type ProjectFilters } from "@/lib/validations/admin/project/filters";
+import { type ProjectTagOption } from "@/app/admin/_components/projects/project-tags-select";
+import { countProjectFilters, getProjectsHref, type ProjectFilters, projectStatusOptions } from "@/lib/validations/admin/project/filters";
 
-const PAGE_SIZES = [10, 20, 50, 100] as const;
-
-const statuses = Object.values(ProjectStatus);
+const pageSizes = [10, 20, 50, 100] as const;
 
 type Props = {
   filters: ProjectFilters;
   tags: ProjectTagOption[];
 };
 
+/** The choices the popover edits until Apply commits them to the URL. */
+function appliedChoices(filters: ProjectFilters) {
+  return { status: filters.status, tags: filters.tags, limit: String(filters.limit) };
+}
+
 export function ProjectsFilters({ filters, tags }: Props) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState(filters.search);
-  const [status, setStatus] = useState(filters.status);
-  const [selectedTags, setSelectedTags] = useState(() =>
-    filters.tags.flatMap((slug) => {
-      const tag = tags.find((item) => item.slug === slug);
-      return tag ? [tag.id] : [];
-    }),
-  );
-  const [limit, setLimit] = useState(String(filters.limit));
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(() => appliedChoices(filters));
+  const [isPending, startTransition] = useTransition();
+  // The badge counts the filters applied in the URL, never the choices still waiting in the popover.
+  const active = countProjectFilters(filters);
+  // A custom page size from the URL stays selectable while it is the applied one.
+  const sizes = Array.from(new Set<number>([...pageSizes, filters.limit])).sort((left, right) => left - right);
 
-  const pageSizes = Array.from(new Set([...PAGE_SIZES, filters.limit])).sort((a, b) => a - b);
-  const selectedIds = selectedTags.filter((id) => tags.some((tag) => tag.id === id));
-
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const nextFilters: ProjectFilters = {
-      page: 1,
-      limit: Number(limit),
-      search: search.trim(),
-      status,
-      tags: selectedTags.flatMap((id) => {
-        const tag = tags.find((item) => item.id === id);
-        return tag ? [tag.slug] : [];
-      }),
-    };
-
-    startTransition(() => {
-      router.push(getProjectsHref(nextFilters), { scroll: false });
-    });
+  function openChange(next: boolean) {
+    // Opening starts from the applied filters and closing without Apply discards pending choices.
+    setPending(appliedChoices(filters));
+    setOpen(next);
   }
 
-  function resetFilters() {
-    setSearch("");
-    setStatus([]);
-    setSelectedTags([]);
-    setLimit("10");
+  function apply(event?: FormEvent) {
+    event?.preventDefault();
+    setOpen(false);
+    setPending(appliedChoices(filters));
+    startTransition(() => router.push(getProjectsHref({ page: 1, limit: Number(pending.limit), search, status: pending.status, tags: pending.tags }), { scroll: false }));
+  }
 
-    startTransition(() => {
-      router.push("/admin/projects", { scroll: false });
-    });
+  function reset() {
+    setSearch("");
+    setOpen(false);
+    setPending(appliedChoices({ ...filters, status: [], tags: [], limit: 10 }));
+    startTransition(() => router.push("/admin/projects", { scroll: false }));
   }
 
   return (
-    <form onSubmit={applyFilters}>
-      <Flex align="end" gap="3" wrap="wrap" mb="4">
-        <Box minWidth="220px" flexGrow="1">
+    <form onSubmit={apply}>
+      <Flex align="end" gap="2" wrap="wrap" mb="4">
+        <Box flexGrow="1" minWidth="160px">
           <label htmlFor="projects-search">
             <Text size="2" weight="medium" as="div" mb="1">
               Search
             </Text>
           </label>
-          <TextField.Root id="projects-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Project title" maxLength={100} disabled={isPending} />
+          <TextField.Root id="projects-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Project title" maxLength={100} />
         </Box>
-
-        <Box minWidth="160px">
-          <label htmlFor="projects-status">
-            <Text size="2" weight="medium" as="div" mb="1">
-              Status
-            </Text>
-          </label>
-          <Popover.Root>
-            <Popover.Trigger>
-              <Button id="projects-status" type="button" variant="surface" disabled={isPending}>
-                {status.length ? status.join(", ") : "All statuses"}
-              </Button>
-            </Popover.Trigger>
-            <Popover.Content size="1" align="start">
-              <CheckboxGroup.Root aria-label="Status" value={status} onValueChange={(values) => setStatus(statuses.filter((item) => values.includes(item)))}>
-                {statuses.map((item) => (
-                  <CheckboxGroup.Item key={item} value={item}>
-                    {item}
-                  </CheckboxGroup.Item>
-                ))}
-              </CheckboxGroup.Root>
-            </Popover.Content>
-          </Popover.Root>
-        </Box>
-
-        <Box minWidth="160px">
-          <Text size="2" weight="medium" as="div" mb="1">
-            Tags
-          </Text>
-          <ProjectTagsSelect tags={tags} value={selectedIds} onChange={setSelectedTags} disabled={isPending} />
-        </Box>
-
-        <Box minWidth="120px">
-          <label htmlFor="projects-limit">
-            <Text size="2" weight="medium" as="div" mb="1">
-              Per page
-            </Text>
-          </label>
-          <Select.Root value={limit} onValueChange={setLimit} disabled={isPending}>
-            <Select.Trigger id="projects-limit" className="w-full" />
-            <Select.Content>
-              {pageSizes.map((size) => (
-                <Select.Item key={size} value={String(size)}>
-                  {size}
-                </Select.Item>
-              ))}
-            </Select.Content>
-          </Select.Root>
-        </Box>
-
-        <Button type="submit" disabled={isPending} loading={isPending}>
+        <Button type="submit" loading={isPending}>
           Apply
         </Button>
-        <Button type="button" variant="surface" color="gray" disabled={isPending} onClick={resetFilters}>
-          Reset
-        </Button>
+        <Popover.Root open={open} onOpenChange={openChange}>
+          <Popover.Trigger>
+            <Button type="button" variant="surface" aria-label={`Filters${active ? `, ${active} active` : ""}`}>
+              {active ? `Filters (${active})` : "Filters"}
+            </Button>
+          </Popover.Trigger>
+          <Popover.Content size="2" className="max-w-[min(22rem,calc(100vw-2rem))]">
+            <Flex direction="column" gap="3">
+              <Box>
+                <Text size="2" weight="medium" as="div" mb="1">
+                  Status
+                </Text>
+                <CheckboxGroup.Root
+                  aria-label="Status"
+                  value={pending.status}
+                  onValueChange={(values) => setPending((current) => ({ ...current, status: projectStatusOptions.filter((item) => values.includes(item)) }))}
+                >
+                  {projectStatusOptions.map((item) => (
+                    <CheckboxGroup.Item key={item} value={item}>
+                      {item}
+                    </CheckboxGroup.Item>
+                  ))}
+                </CheckboxGroup.Root>
+              </Box>
+              <Box>
+                <Text size="2" weight="medium" as="div" mb="1">
+                  Tags
+                </Text>
+                {tags.length ? (
+                  <CheckboxGroup.Root
+                    aria-label="Tags"
+                    className="max-h-40 overflow-y-auto pr-1"
+                    value={pending.tags}
+                    onValueChange={(values) => setPending((current) => ({ ...current, tags: tags.filter((tag) => values.includes(tag.slug)).map((tag) => tag.slug) }))}
+                  >
+                    {tags.map((tag) => (
+                      <CheckboxGroup.Item key={tag.id} value={tag.slug}>
+                        {tag.name}
+                      </CheckboxGroup.Item>
+                    ))}
+                  </CheckboxGroup.Root>
+                ) : (
+                  <Text size="1" color="gray" as="p">
+                    No tags yet
+                  </Text>
+                )}
+              </Box>
+              <Box>
+                <label htmlFor="projects-limit">
+                  <Text size="2" weight="medium" as="div" mb="1">
+                    Per page
+                  </Text>
+                </label>
+                <Select.Root value={pending.limit} onValueChange={(value) => setPending((current) => ({ ...current, limit: value }))}>
+                  <Select.Trigger id="projects-limit" />
+                  <Select.Content>
+                    {sizes.map((size) => (
+                      <Select.Item key={size} value={String(size)}>
+                        {size}
+                      </Select.Item>
+                    ))}
+                  </Select.Content>
+                </Select.Root>
+              </Box>
+              <Flex gap="2" mt="2" wrap="wrap">
+                <Button type="button" onClick={() => apply()}>
+                  Apply
+                </Button>
+                <Button type="button" variant="surface" color="gray" onClick={reset} disabled={!active && !search && !filters.search}>
+                  Reset
+                </Button>
+              </Flex>
+            </Flex>
+          </Popover.Content>
+        </Popover.Root>
       </Flex>
     </form>
   );

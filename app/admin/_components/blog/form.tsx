@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Controller, type FieldErrors, useForm, useWatch } from "react-hook-form";
 import { useRouter } from "next/navigation";
 
@@ -14,9 +14,11 @@ import { type Locale } from "@/app/[lang]/locales";
 import { BlogBodyEditor } from "@/app/admin/_components/blog/body-editor";
 import { useAdminEditing } from "@/app/admin/_components/blog/editing-context";
 import { BlogPreviewLink } from "@/app/admin/_components/blog/preview-link";
-import { archiveBlogAction, type BlogActionResult, createBlogAction, publishBlogAction, saveBlogAction, withdrawBlogAction } from "@/app/admin/(home)/blog/_actions";
+import { archiveBlogAction, type BlogActionResult, createBlogAction, publishBlogAction, refreshBlogEditorAction, saveBlogAction, withdrawBlogAction } from "@/app/admin/(home)/blog/_actions";
 import { blogTopics, getBlogWordCount } from "@/lib/blog-content";
+import { type BlogEditionState, blogEditionStatusLabels, getBlogEditionState } from "@/lib/blog-edition";
 import type { BlogAssetOption } from "@/lib/blog-media";
+import { type BlogRecoveryDirty, diffBlogFields, hasBlogRecoveryDirty, hasDirtyValue, isCreatedArticleRedirect, isNextRedirect, mergeBlogRecovery } from "@/lib/blog-recovery";
 import { generateSlug } from "@/lib/utils/slug";
 import { emptyBlogEdition, type SaveBlogInput, saveBlogSchema } from "@/lib/validations/admin/blog";
 
@@ -29,6 +31,7 @@ export type BlogPublicationState = {
 type Props = {
   mode: "create" | "edit";
   postId?: string;
+  initialLocale?: Locale;
   initialValues?: SaveBlogInput;
   initialVersions?: Record<Locale, number>;
   publications?: BlogPublicationState[];
@@ -81,9 +84,12 @@ function FormSection({ title, summary, open, onOpenChange, children }: { title: 
   );
 }
 
-export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 1, ru: 1 }, publications = [], slugLocked = false, archived = false, assetOptions }: Props) {
+export function BlogForm({ mode, postId, initialLocale = "en", initialValues, initialVersions = { en: 1, ru: 1 }, publications = [], slugLocked = false, archived = false, assetOptions }: Props) {
   const router = useRouter();
-  const { activeLocale: active, setActiveLocale: setActive, setIsDirty: setSharedDirty } = useAdminEditing();
+  const { setIsDirty: setSharedDirty, readRecovery, writeRecovery, clearRecovery, consumeDiscardLeave } = useAdminEditing();
+  // The language belongs to the article being edited, so opening another article starts from the
+  // language its own link or fallback picked instead of the previous article's tab.
+  const [active, setActive] = useState<Locale>(initialLocale);
   const [versions, setVersions] = useState(initialVersions);
   const [expectedSlug, setExpectedSlug] = useState(initialValues?.slug ?? "");
   const [slugEdited, setSlugEdited] = useState(false);
@@ -91,7 +97,27 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const [revealTarget, setRevealTarget] = useState<{ locale: Locale; field: string; nonce: number } | null>(null);
+  const [editorEpoch, setEditorEpoch] = useState(0);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [slugRenameNotice, setSlugRenameNotice] = useState<string | null>(null);
+  // Fresh server state fetched while restoring stays active until the route props refresh.
+  const [freshServer, setFreshServer] = useState<{
+    publications: BlogPublicationState[];
+    archived: boolean;
+    slugLocked: boolean;
+    fromProps: { publications: BlogPublicationState[]; archived: boolean; slugLocked: boolean };
+  } | null>(null);
   const [isPending, startTransition] = useTransition();
+  const recoveryScope = postId ?? "create";
+  const recovered = readRecovery(recoveryScope);
+  // Until the author restores or discards the recovered text, the editor and its actions wait.
+  const awaitingRecovery = !!recovered;
+  const propsRefreshed = !!freshServer && (freshServer.fromProps.publications !== publications || freshServer.fromProps.archived !== archived || freshServer.fromProps.slugLocked !== slugLocked);
+  const activeServer = freshServer && !propsRefreshed ? freshServer : null;
+  const activePublications = activeServer?.publications ?? publications;
+  const activeArchived = activeServer?.archived ?? archived;
+  const slugIsLocked = activeServer?.slugLocked ?? slugLocked;
   const {
     register,
     handleSubmit,
@@ -101,11 +127,14 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
     setError,
     clearErrors,
     reset,
-    formState: { errors, isDirty, dirtyFields },
+    formState: { errors, isDirty, dirtyFields, defaultValues },
   } = useForm<SaveBlogInput>({
     resolver: zodResolver(saveBlogSchema),
     defaultValues: initialValues ?? defaults,
   });
+  // The saved draft is the form baseline: the server values for an article, empty defaults for a
+  // new one, and the just-saved values after a save.
+  const savedValues = defaultValues as SaveBlogInput | undefined;
 
   const editions = useWatch({ control, name: "editions" });
   const words = getBlogWordCount(editions[active].body);
@@ -123,6 +152,47 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
+
+  const mountedRef = useRef(true);
+  const createdRef = useRef(false);
+  const latest = useRef({ isDirty, versions, expectedSlug, active, baseline: savedValues ?? initialValues ?? defaults });
+  useEffect(() => {
+    latest.current = { isDirty, versions, expectedSlug, active, baseline: savedValues ?? initialValues ?? defaults };
+  }, [active, expectedSlug, initialValues, isDirty, savedValues, versions]);
+
+  // Browser history cannot be cancelled, so leaving the route stores the edits in the layout's
+  // memory until the author restores or discards them. Saves, explicit discards, sign-out and
+  // successful creation clear the copy instead.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      const snapshot = latest.current;
+      // Consumed on every leave so a confirmation that outlived its navigation cannot apply later.
+      const discarding = consumeDiscardLeave();
+      if (createdRef.current) {
+        clearRecovery(recoveryScope);
+        return;
+      }
+      if (!snapshot.isDirty) return;
+      if (discarding) {
+        clearRecovery(recoveryScope);
+        return;
+      }
+      // Values and their modified fields are taken from the same read: React Hook Form can change
+      // nested dirty flags in place, so an earlier effect's list of fields can miss later edits.
+      const values = getValues();
+      const dirty = diffBlogFields(values, snapshot.baseline);
+      if (!hasBlogRecoveryDirty(dirty)) return;
+      writeRecovery(recoveryScope, {
+        values,
+        dirty,
+        activeLocale: snapshot.active,
+        versions: snapshot.versions,
+        expectedSlug: snapshot.expectedSlug,
+      });
+    };
+  }, [clearRecovery, consumeDiscardLeave, getValues, recoveryScope, writeRecovery]);
 
   // Revealing an error can switch the language tab and open a section, so the focus moves after that render.
   useEffect(() => {
@@ -169,30 +239,49 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
     if (result.message && !result.recoveryRequired) toast.error(result.message);
   }
 
+  /** A pending recovery offer must be answered before anything is saved or published. */
+  function blockedByRecovery() {
+    if (!recovered) return false;
+    toast.error("Restore or discard the unsaved edits from your previous visit first.");
+    return true;
+  }
+
   function save(values: SaveBlogInput) {
+    if (blockedByRecovery()) return;
     clearErrors();
     setConflict(null);
     setPendingAction("save");
     startTransition(async () => {
-      const editedLocales = editionLocales.filter((locale) => {
-        const fields = dirtyFields.editions?.[locale];
-        return !!fields && Object.values(fields).some(Boolean);
-      });
+      const editedLocales = editionLocales.filter((locale) => hasDirtyValue(dirtyFields.editions?.[locale]));
       const slugDirty = !!dirtyFields.slug;
-      const result = mode === "create" ? await createBlogAction(values) : await saveBlogAction(postId!, values, expectedSlug, versions, editedLocales, slugDirty);
-      if (result.success) {
-        if (result.versions) setVersions((current) => ({ ...current, ...result.versions }));
-        if (slugDirty) setExpectedSlug(values.slug);
-        reset(values);
-        toast.success(result.message ?? "Draft saved.");
-        router.refresh();
-      } else showErrors(result);
-      setPendingAction(null);
+      try {
+        const result = mode === "create" ? await createBlogAction(values) : await saveBlogAction(postId!, values, expectedSlug, versions, editedLocales, slugDirty);
+        if (result?.success) {
+          clearRecovery(recoveryScope);
+          if (mountedRef.current) {
+            setSlugRenameNotice(null);
+            if (result.versions) setVersions((current) => ({ ...current, ...result.versions }));
+            if (slugDirty) setExpectedSlug(values.slug);
+            reset(values);
+            toast.success(result.message ?? "Draft saved.");
+            router.refresh();
+          }
+        } else if (result && mountedRef.current) showErrors(result);
+      } catch (error) {
+        if (mode === "create" && isCreatedArticleRedirect(error)) {
+          createdRef.current = true;
+          clearRecovery(recoveryScope);
+        }
+        throw error;
+      } finally {
+        if (mountedRef.current) setPendingAction(null);
+      }
     });
   }
 
   function publish(locale: Locale) {
     if (!postId) return;
+    if (blockedByRecovery()) return;
     if (isDirty) {
       toast.error("Save the draft before publishing so the reviewed content is used.");
       return;
@@ -202,6 +291,7 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
       const result = await publishBlogAction(postId, locale, versions[locale], expectedSlug);
       if (result.success) {
         toast.success(result.message);
+        setFreshServer(null);
         router.refresh();
       } else showErrors(result);
       setPendingAction(null);
@@ -209,12 +299,14 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
   }
 
   function withdraw(locale: Locale) {
-    if (!postId || !window.confirm(`Withdraw the ${locale.toUpperCase()} edition? The other language will remain unchanged.`)) return;
+    if (!postId || blockedByRecovery()) return;
+    if (!window.confirm(`Withdraw the ${locale.toUpperCase()} edition? The other language will remain unchanged.`)) return;
     setPendingAction(`withdraw-${locale}`);
     startTransition(async () => {
       const result = await withdrawBlogAction(postId, locale);
       if (result.success) {
         toast.success(result.message);
+        setFreshServer(null);
         router.refresh();
       } else showErrors(result);
       setPendingAction(null);
@@ -222,12 +314,14 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
   }
 
   function archive() {
-    if (!postId || !window.confirm("Archive this article and withdraw both editions? Drafts and publication dates will be preserved.")) return;
+    if (!postId || blockedByRecovery()) return;
+    if (!window.confirm("Archive this article and withdraw both editions? Drafts and publication dates will be preserved.")) return;
     setPendingAction("archive");
     startTransition(async () => {
       const result = await archiveBlogAction(postId);
       if (result.success) {
         toast.success(result.message);
+        setFreshServer(null);
         router.refresh();
       } else showErrors(result);
       setPendingAction(null);
@@ -239,14 +333,136 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
     toast.success("Current editor text copied. Reload to recover the latest saved versions.");
   }
 
-  const activePublication = publications.find((item) => item.locale === active);
-  const activeIsLive = !!activePublication && !activePublication.withdrawnAt && !archived;
-  const saveState = pendingAction === "save" ? "Saving…" : isDirty ? "Unsaved changes" : "All changes saved";
-  const livePublications = archived ? [] : publications.filter((item) => !item.withdrawnAt);
+  /**
+   * Puts only locally modified fields back onto the latest server baseline so untouched translations
+   * stay current. History can restore stale form props, so an article's fresh authenticated state is
+   * fetched before merging; when that fails the copy stays and the offer turns into a retry.
+   */
+  async function restoreRecovery() {
+    if (!recovered || restoring) return;
+    const snapshot = recovered;
+    setRestoreError(null);
+    setRestoring(true);
+    try {
+      let baseline = {
+        values: savedValues ?? initialValues ?? defaults,
+        versions,
+        expectedSlug,
+        slugLocked: slugIsLocked,
+      };
+      let fresh: Awaited<ReturnType<typeof refreshBlogEditorAction>>["state"];
+      if (mode === "edit" && postId) {
+        const result = await refreshBlogEditorAction(postId);
+        if (!mountedRef.current) return;
+        if (!result.success || !result.state) {
+          setRestoreError(result.message ?? "Could not refresh the article. Your unsaved edits are still here.");
+          return;
+        }
+        fresh = result.state;
+        baseline = {
+          values: fresh.values,
+          versions: fresh.versions,
+          expectedSlug: fresh.values.slug,
+          slugLocked: fresh.slugLocked,
+        };
+      }
+      const merged = mergeBlogRecovery(baseline, {
+        values: snapshot.values as SaveBlogInput,
+        dirty: snapshot.dirty as BlogRecoveryDirty | undefined,
+        versions: snapshot.versions,
+        expectedSlug: snapshot.expectedSlug,
+      });
+      if (fresh) {
+        // The fresh server values become the form baseline before the recovered fields are applied,
+        // so untouched translations stay clean and edited editions keep their original versions.
+        setFreshServer({
+          publications: fresh.publications,
+          archived: fresh.archived,
+          slugLocked: fresh.slugLocked,
+          fromProps: { publications, archived, slugLocked },
+        });
+        reset(fresh.values);
+      }
+      reset(merged.values, { keepDefaultValues: true });
+      setVersions(merged.versions);
+      setExpectedSlug(merged.expectedSlug);
+      setActive(snapshot.activeLocale);
+      setSlugEdited(merged.slugDirty);
+      setSlugRenameNotice(
+        merged.slugRenameSkipped ? `The article was published under «${merged.expectedSlug}» in another tab, so the local slug change was skipped. The other recovered edits were restored.` : null,
+      );
+      // Tiptap editors keep their own copy of the document, so they remount with the restored text.
+      setEditorEpoch((epoch) => epoch + 1);
+      const hasRecoveredChanges = hasBlogRecoveryDirty(diffBlogFields(merged.values, baseline.values));
+      clearRecovery(recoveryScope);
+      toast.success(
+        !hasRecoveredChanges
+          ? "Recovered edits already match the latest saved draft."
+          : merged.slugRenameSkipped
+            ? "Unsaved edits restored. The published slug was kept."
+            : "Unsaved edits restored. Save the draft to keep them.",
+      );
+    } catch (error) {
+      if (isNextRedirect(error)) throw error;
+      if (mountedRef.current) setRestoreError("Could not refresh the article. Your unsaved edits are still here.");
+    } finally {
+      if (mountedRef.current) setRestoring(false);
+    }
+  }
+
+  function discardRecovery() {
+    clearRecovery(recoveryScope);
+    setRestoreError(null);
+    setSlugRenameNotice(null);
+    toast.success("Recovered edits discarded.");
+  }
+
+  function editionState(locale: Locale): BlogEditionState & { localDirty: boolean } {
+    const draft = savedValues?.editions[locale];
+    const publication = activePublications.find((item) => item.locale === locale);
+    return {
+      ...getBlogEditionState({ draft: draft ? { ...draft, version: versions[locale] } : undefined, publication, archived: activeArchived }),
+      localDirty: hasDirtyValue(dirtyFields.editions?.[locale]),
+    };
+  }
+
+  const editionStates = Object.fromEntries(editionLocales.map((locale) => [locale, editionState(locale)])) as Record<Locale, BlogEditionState & { localDirty: boolean }>;
+  const activeIsLive = editionStates[active].live;
+  const saveState = pendingAction === "save" ? "Saving…" : awaitingRecovery ? "Restore or discard unsaved edits" : isDirty ? "Unsaved changes" : "All changes saved";
+  const livePublications = activeArchived ? [] : activePublications.filter((item) => !item.withdrawnAt);
 
   return (
-    <form onSubmit={handleSubmit(save, (issues: FieldErrors<SaveBlogInput>) => reveal(errorPaths(issues), active))} className="pb-2">
-      <fieldset disabled={isPending} className="space-y-5">
+    <form onSubmit={(event) => void handleSubmit(save, (issues: FieldErrors<SaveBlogInput>) => reveal(errorPaths(issues), active))(event)} className="pb-2">
+      {recovered && (
+        <Box p="4" mb="4" role="status" className="rounded-md border border-(--amber-7) bg-(--amber-a2)">
+          <Text size="2" as="p">
+            Unsaved edits from your previous visit are still here. Restore or discard them before editing, saving or publishing this draft.
+          </Text>
+          {restoreError && (
+            <Text role="alert" size="2" color="red" as="p" mt="2">
+              {restoreError}
+            </Text>
+          )}
+          <Flex gap="2" mt="3" wrap="wrap">
+            <Button type="button" onClick={() => void restoreRecovery()} loading={restoring} disabled={restoring}>
+              {restoreError ? "Retry restore" : "Restore unsaved edits"}
+            </Button>
+            <Button type="button" variant="surface" color="gray" onClick={discardRecovery} disabled={restoring}>
+              Discard
+            </Button>
+          </Flex>
+        </Box>
+      )}
+
+      {slugRenameNotice && (
+        <Box p="4" mb="4" role="status" className="rounded-md border border-(--amber-7) bg-(--amber-a2)">
+          <Text size="2" as="p">
+            {slugRenameNotice}
+          </Text>
+        </Box>
+      )}
+
+      <fieldset disabled={isPending || awaitingRecovery} className="space-y-5">
         {conflict && (
           <Box p="4" className="rounded-md border border-(--red-7) bg-(--red-a2)">
             <Text role="alert" size="2" color="red" as="p">
@@ -265,20 +481,20 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
 
         <Flex gap="2" wrap="wrap" role="group" aria-label="Edit article language">
           {editionLocales.map((locale) => {
-            const publication = publications.find((item) => item.locale === locale);
-            const changed = !publication || versions[locale] > publication.sourceDraftVersion;
+            const state = editionStates[locale];
             return (
               <Button
                 type="button"
                 key={locale}
+                disabled={isPending || awaitingRecovery}
                 aria-pressed={active === locale}
                 variant={active === locale ? "solid" : "soft"}
                 color={errors.editions?.[locale] ? "red" : undefined}
                 onClick={() => setActive(locale)}
               >
-                {locale.toUpperCase()}
-                {publication && !publication.withdrawnAt && !archived ? " · Live" : " · Draft"}
-                {changed && publication ? " · Unpublished changes" : ""}
+                {`${locale.toUpperCase()} · ${blogEditionStatusLabels[state.status]}`}
+                {state.changed ? " · Unpublished changes" : ""}
+                {state.localDirty ? " · Unsaved edits" : ""}
               </Button>
             );
           })}
@@ -290,8 +506,8 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
               Slug
             </Text>
           </label>
-          <TextField.Root id="slug" readOnly={slugLocked} maxLength={100} {...register("slug", { onChange: () => setSlugEdited(true) })} />
-          {slugLocked && (
+          <TextField.Root id="slug" readOnly={slugIsLocked} maxLength={100} {...register("slug", { onChange: () => setSlugEdited(true) })} />
+          {slugIsLocked && (
             <Text size="1" color="gray" as="p" mt="1">
               The slug is locked after first publication.
             </Text>
@@ -348,7 +564,15 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
                 name={`editions.${locale}.body`}
                 control={control}
                 render={({ field }) => (
-                  <BlogBodyEditor lang={locale} value={field.value} onChange={field.onChange} invalid={!!errors.editions?.[locale]?.body} disabled={isPending} assetOptions={assetOptions} />
+                  <BlogBodyEditor
+                    key={editorEpoch}
+                    lang={locale}
+                    value={field.value}
+                    onChange={field.onChange}
+                    invalid={!!errors.editions?.[locale]?.body}
+                    disabled={isPending || awaitingRecovery}
+                    assetOptions={assetOptions}
+                  />
                 )}
               />
               {errors.editions?.[locale]?.body && (
@@ -489,15 +713,15 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
         ))}
 
         <Flex align="center" gap="2" wrap="wrap" className="sticky bottom-0 z-10 -mx-4 border-t border-(--gray-6)! bg-(--color-background) px-4 py-3 backdrop-blur">
-          <Button type="submit" disabled={isPending} loading={pendingAction === "save"}>
+          <Button type="submit" disabled={isPending || awaitingRecovery} loading={pendingAction === "save"}>
             {mode === "create" ? "Create draft" : "Save draft"}
           </Button>
-          {mode === "edit" && postId && <BlogPreviewLink postId={postId} />}
+          {mode === "edit" && postId && <BlogPreviewLink postId={postId} locale={active} />}
           {mode === "edit" && (
             <Button
               type="button"
               onClick={() => publish(active)}
-              disabled={isPending || isDirty}
+              disabled={isPending || isDirty || awaitingRecovery}
               loading={pendingAction === `publish-${active}`}
               title={isDirty ? "Save the draft before publishing." : undefined}
               aria-describedby={isDirty ? "blog-publish-hint" : undefined}
@@ -505,10 +729,10 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
               {activeIsLive ? "Republish" : "Publish"} {active.toUpperCase()}
             </Button>
           )}
-          {mode === "edit" && (livePublications.length > 0 || !archived) && (
+          {mode === "edit" && (livePublications.length > 0 || !activeArchived) && (
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>
-                <Button type="button" variant="soft" color="gray" disabled={isPending} aria-label="More article actions">
+                <Button type="button" variant="soft" color="gray" disabled={isPending || awaitingRecovery} aria-label="More article actions">
                   <DotsHorizontalIcon />
                 </Button>
               </DropdownMenu.Trigger>
@@ -518,7 +742,7 @@ export function BlogForm({ mode, postId, initialValues, initialVersions = { en: 
                     Withdraw {publication.locale.toUpperCase()}
                   </DropdownMenu.Item>
                 ))}
-                <DropdownMenu.Item color="red" disabled={archived} onSelect={archive}>
+                <DropdownMenu.Item color="red" disabled={activeArchived} onSelect={archive}>
                   Archive article
                 </DropdownMenu.Item>
               </DropdownMenu.Content>

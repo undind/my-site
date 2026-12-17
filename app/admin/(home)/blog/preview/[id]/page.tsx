@@ -4,11 +4,11 @@ import { notFound } from "next/navigation";
 
 import { BlogArticle } from "@/app/[lang]/(home)/_components/blog/blog-article";
 import { getDictionary } from "@/app/[lang]/dictionaries";
-import { hasLocale, locales } from "@/app/[lang]/locales";
+import { locales } from "@/app/[lang]/locales";
 import { requireAuth } from "@/lib/auth-server";
 import { getPublicBlogAuthor } from "@/lib/blog-author";
 import { type BlogDocument, getBlogReadingTime } from "@/lib/blog-content";
-import { adminBlogLocalePreference, pickBlogEdition } from "@/lib/blog-edition";
+import { adminBlogLocale } from "@/lib/blog-edition";
 import { getBlogPost } from "@/lib/queries/blog";
 
 export const metadata: Metadata = { title: "Admin - Article preview", robots: { index: false, follow: false, nocache: true } };
@@ -19,10 +19,9 @@ export default async function BlogPreviewPage({ params, searchParams }: { params
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const post = await getBlogPost(id);
   if (!post) notFound();
-  const requested = query.lang;
   // An explicit language always wins, even when that translation is still empty. Without one the
   // preview opens the same translation the admin table shows a headline for.
-  const lang = requested && hasLocale(requested) ? requested : (pickBlogEdition(post.drafts, adminBlogLocalePreference)?.locale ?? locales[0]);
+  const lang = adminBlogLocale(post.drafts, query.lang);
   const draft = post.drafts.find((item) => item.locale === lang);
   if (!draft) notFound();
   const publication = post.publications.find((item) => item.locale === lang);
@@ -45,7 +44,7 @@ export default async function BlogPreviewPage({ params, searchParams }: { params
         labels={{ ...dict.blog, back: "Back to editor" }}
         topicLabels={dict.blog.topics}
         hasUnpublishedChanges={changed}
-        backHref={`/admin/blog/edit/${post.id}`}
+        backHref={`/admin/blog/edit/${post.id}?lang=${lang}`}
         post={{
           slug: post.slug,
           title: draft.title || "Untitled draft",

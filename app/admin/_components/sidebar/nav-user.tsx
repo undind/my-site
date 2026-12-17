@@ -38,7 +38,7 @@ export function NavUser({
           <DropdownMenu.Content className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg" side={isMobile ? "bottom" : "right"} variant="soft" align="end" sideOffset={4}>
             <DropdownMenu.Group>
               <DropdownMenu.Item asChild>
-                <Link href={getRouteByKey("account")!.href} onClick={guardNavigation}>
+                <Link href={getRouteByKey("account")!.href} onNavigate={guardNavigation}>
                   <PersonIcon />
                   Account
                 </Link>

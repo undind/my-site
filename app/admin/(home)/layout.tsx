@@ -14,11 +14,11 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminAuthRootLayout({ children }: LayoutProps<"/admin">) {
-  await requireAuth();
+  const session = await requireAuth();
 
   return (
     <SidebarProvider>
-      <AdminEditingProvider>
+      <AdminEditingProvider authorId={session.user.id}>
         <AppSidebar />
 
         <SidebarInset>
