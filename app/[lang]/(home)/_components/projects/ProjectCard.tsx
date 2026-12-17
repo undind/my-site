@@ -23,7 +23,7 @@ export function ProjectCard({ project, lang, number, reversed, headingAs = "h2",
       href={`/${lang}/projects/${project.slug}`}
       className="group block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-(--color-gold) focus-visible:ring-offset-4 focus-visible:ring-offset-(--background)"
     >
-      <Flex py="7" gap="8" align="center" direction={{ initial: "column-reverse", md: reversed ? "row-reverse" : "row" }} className="border-b border-(--color-dark)">
+      <Flex py="7" gap="8" align="center" direction={{ initial: "column-reverse", md: reversed ? "row-reverse" : "row" }} className="border-b last:border-b-0 border-(--color-dark)">
         <ProjectCover coverImage={project.coverImage} alt="" missingLabel={missingCoverLabel} className="max-w-[800px] min-[1024px]:w-[calc(50%-1rem)]" />
 
         <Flex direction="column" className="w-full min-[1024px]:w-[calc(50%-1rem)]" lang={translation?.locale ?? project.sourceLocale ?? "en"}>

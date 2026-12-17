@@ -1090,10 +1090,35 @@ test("direct loads hydrate without errors and the sidebar works after resizing i
     await page.setViewportSize({ width: 375, height: 900 });
     await expect(sidebar).toHaveCount(0);
     await toggle.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await expect(page.getByRole("dialog").getByRole("link", { name: "Blog", exact: true })).toBeVisible();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const background = await dialog.evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(background, "mobile sidebar sheet has a solid background").not.toBe("rgba(0, 0, 0, 0)");
+    await expect(dialog.getByRole("link", { name: "Blog", exact: true })).toBeVisible();
+
+    // Opening the account dropdown inside the mobile sheet renders it above the sheet.
+    await dialog.locator('[aria-haspopup="menu"]').click();
+    const accountItem = page.getByRole("menuitem", { name: "Account" });
+    const logoutItem = page.getByRole("menuitem", { name: "Log out" });
+    await expect(accountItem).toBeVisible();
+    await expect(logoutItem).toBeVisible();
+    const [sheetZ, popperZ] = await Promise.all([
+      dialog.evaluate((element) => Number(getComputedStyle(element).zIndex) || 0),
+      page.locator("[data-radix-popper-content-wrapper]").evaluate((element) => Number(getComputedStyle(element).zIndex) || 0),
+    ]);
+    expect(popperZ, "account dropdown stacks above the mobile sheet").toBeGreaterThan(sheetZ);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(accountItem).toHaveCount(0);
+
+    await dialog.getByRole("button", { name: "Close sidebar" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // Selecting a navigation link on mobile closes the drawer automatically.
+    await toggle.click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("link", { name: "Projects", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/projects$/);
+    await expect(dialog).toHaveCount(0);
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(sidebar).toHaveAttribute("data-state", "expanded");

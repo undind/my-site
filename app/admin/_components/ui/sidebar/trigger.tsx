@@ -5,7 +5,7 @@ import { useSidebar } from "@/app/admin/_components/ui/sidebar/provider";
 import PanelLeftIcon from "@/public/admin/panel-left.svg";
 
 export function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar();
+  const { isMobile, open, openMobile, toggleSidebar } = useSidebar();
 
   return (
     <Button
@@ -14,6 +14,7 @@ export function SidebarTrigger({ className, onClick, ...props }: React.Component
       variant="ghost"
       color="gray"
       size="1"
+      aria-expanded={isMobile ? openMobile : open}
       className={cn(className)}
       onClick={(event) => {
         onClick?.(event);
