@@ -51,3 +51,18 @@ RTK (Rust Token Killer) is a CLI proxy that filters command output to save token
 - Avoid repeated searches for known symbols.
 - Retrieve raw output when exact diagnostics
   or source code are required.
+
+## Browser Verification
+
+Use Playwright CLI or Playwright MCP when available.
+
+- Reproduce UI bugs before modifying source code.
+- Verify affected user flows after implementation.
+- Inspect console errors and failed network requests.
+- Use screenshots for visual regressions.
+- Test drag-and-drop, resize, iframe and canvas behavior.
+- Prefer targeted browser checks.
+- Use local development or staging environments.
+- Do not use production patient data or credentials.
+- Close browser sessions after verification.
+- Report which scenarios were actually tested.
