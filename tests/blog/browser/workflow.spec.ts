@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 
 import { login, signIn } from "../../helpers/browser-session";
+import { closingFramesShowingResync, recordPopoverDuring } from "../../helpers/popover-frames";
 
 async function openActionsMenu(page: Page) {
   await page.getByRole("button", { name: "More article actions" }).click();
@@ -979,6 +980,53 @@ test("the filter badge follows the applied URL through Escape, outside click, Ap
     await expect(filters).toHaveAccessibleName("Filters");
   } finally {
     await db.query('DELETE FROM "BlogPost" WHERE "authorId"=$1', [id]);
+    await db.query('DELETE FROM "user" WHERE id=$1', [id]);
+    await db.end();
+  }
+});
+
+test("the filter dropdown closes without flashing resynced choices when applied or cleared", async ({ page, context, baseURL }) => {
+  test.setTimeout(90000);
+  const db = new Client({ connectionString: process.env.TEST_DATABASE_URL });
+  const id = randomUUID();
+  const password = randomUUID();
+  await db.connect();
+  try {
+    await signIn(db, context, baseURL!, id, password);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/admin/blog");
+
+    const filters = page.getByRole("button", { name: /^Filters/ });
+    const dialog = page.getByRole("dialog");
+    await filters.click();
+    await dialog.getByRole("checkbox", { name: "published", exact: true }).click();
+
+    // Applying must close the list directly from the chosen state, never from the older applied filters.
+    const applied = await recordPopoverDuring(page, async () => {
+      await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+    });
+    await expect(page).toHaveURL(/\/admin\/blog\?status=published$/);
+    await expect(filters).toHaveAccessibleName("Filters, 1 active");
+    expect(
+      applied.some((frame) => frame.open && frame.checked.published === "true"),
+      "the open dropdown showed the chosen filter",
+    ).toBe(true);
+    expect(closingFramesShowingResync(applied, "published"), "no closing frame reverts the list to the applied filters").toEqual([]);
+
+    // Clearing must close from the applied state instead of blanking the list while it is still visible.
+    await filters.click();
+    await expect(dialog.getByRole("checkbox", { name: "published", exact: true })).toHaveAttribute("aria-checked", "true");
+    const cleared = await recordPopoverDuring(page, async () => {
+      await dialog.getByRole("button", { name: "Reset", exact: true }).click();
+    });
+    await expect(page).toHaveURL(/\/admin\/blog$/);
+    await expect(filters).toHaveAccessibleName("Filters");
+    expect(
+      cleared.some((frame) => frame.open && frame.checked.published === "true"),
+      "the open dropdown showed the applied filter before clearing",
+    ).toBe(true);
+    expect(closingFramesShowingResync(cleared, "published"), "no closing frame clears the list while it is still visible").toEqual([]);
+  } finally {
     await db.query('DELETE FROM "user" WHERE id=$1', [id]);
     await db.end();
   }

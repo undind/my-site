@@ -39,6 +39,7 @@ RTK (Rust Token Killer) is a CLI proxy that filters command output to save token
 - `rtk discover` — find past commands RTK could have condensed.
 
 <!-- /rtk-instructions -->
+
 ## Context Efficiency
 
 - Prefer RTK for supported shell commands.

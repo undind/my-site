@@ -65,13 +65,15 @@ export function ProjectsFilters({ filters, tags }: Props) {
         <Button type="submit" loading={isPending}>
           Apply
         </Button>
+        {/* Applying or clearing resyncs the pending choices in the same commit as the close, so the
+            content's exit animation is disabled to keep that list from flashing while it fades out. */}
         <Popover.Root open={open} onOpenChange={openChange}>
           <Popover.Trigger>
             <Button type="button" variant="surface" aria-label={`Filters${active ? `, ${active} active` : ""}`}>
               {active ? `Filters (${active})` : "Filters"}
             </Button>
           </Popover.Trigger>
-          <Popover.Content size="2" className="max-w-[min(22rem,calc(100vw-2rem))]">
+          <Popover.Content size="2" className="max-w-[min(22rem,calc(100vw-2rem))] data-[state=closed]:animate-none!">
             <Flex direction="column" gap="3">
               <Box>
                 <Text size="2" weight="medium" as="div" mb="1">

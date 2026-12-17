@@ -2,7 +2,7 @@
 
 17 December 2026 · Working tree based on `ed249b5` · [Blog plan](blog-plan.md) · [Previous handoff](blog-handoff.md)
 
-**Resolved on 17 December 2026.** Items 1–3 below were implemented in order, each with a failing browser case added first, and the follow-up P2 for identical edits across tabs is fixed with its regression tests. The latest Chrome run passed all 23 scenarios and the Node suite passed 157 tests without skips; see the verification table and the implementation checkpoints below. The completed checklist further down records earlier work.
+**Resolved on 17 December 2026.** Items 1–3 below were implemented in order, each with a failing browser case added first, the follow-up P2 for identical edits across tabs is fixed with its regression tests, and the filter dropdown no longer flashes resynced choices while closing. The latest Chrome run passed all 25 scenarios and the Node suite passed 157 tests without skips; see the verification table and the implementation checkpoints below. The completed checklist further down records earlier work.
 
 ## Revisions for the programmer
 
@@ -55,12 +55,12 @@ The latest run again logged “The destination stream closed early” with diges
 
 ## Latest verification and sign-off
 
-| Check                                                                   | Latest result                                                                                                                                                                                     |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js with disposable PostgreSQL 16                                   | 157 passed, no skips (148 before, plus 9 added Node cases)                                                                                                                                        |
-| Chrome via Playwright                                                   | 23 passed (22 blog and 1 projects scenario; 16 before, plus 7 added). The previously failing English title assertion, all new recovery cases and the identical-edits regression pass              |
-| Production build, TypeScript, ESLint, Prettier and Git whitespace check | Passed                                                                                                                                                                                            |
-| Additional Chrome checks                                                | Multi-field, slug-first, both-language, create and rejected-creation recovery, refresh Retry, locked-slug recovery, the unlocked slug stale-edit check and identical edits across tabs all passed |
+| Check                                                                   | Latest result                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js with disposable PostgreSQL 16                                   | 157 passed, no skips (148 before, plus 9 added Node cases)                                                                                                                                                                                           |
+| Chrome via Playwright                                                   | 25 passed (23 blog and 2 projects scenario; 16 before, plus 9 added). The previously failing English title assertion, all new recovery cases, the identical-edits regression and both filter-close flash regressions pass                            |
+| Production build, TypeScript, ESLint, Prettier and Git whitespace check | Passed                                                                                                                                                                                                                                               |
+| Additional Chrome checks                                                | Multi-field, slug-first, both-language, create and rejected-creation recovery, refresh Retry, locked-slug recovery, the unlocked slug stale-edit check, identical edits across tabs and closing filter dropdowns without flashing choices all passed |
 
 Use Node 24 and a disposable PostgreSQL instance. Point both the application database settings and `TEST_DATABASE_URL` to it. Run `pnpm db:migrate:deploy`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm test:browser`. Record the new totals, including the added regressions. Confirm that no database tests were skipped.
 
@@ -76,6 +76,10 @@ The six browser regressions for items 1–3 were added first and all seven affec
 ### Follow-up checkpoint for identical edits across tabs on 17 December 2026
 
 The unit case `a recovered edition identical to the fresh server content keeps the server version` and the browser case `restoring identical edits from another tab keeps the server version for later edits` were added first and both failed against the previous build (the browser case hit the false conflict on the follow-up save). `mergeBlogRecovery` now keeps the fresh server edition and its version when every recovered field of that edition matches the server content, while editions that genuinely differ still keep their original version. After the fix, `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, the production build, all 155 Node tests with no skips and all 23 Playwright Chrome scenarios passed. The follow-up notification regression and the additional PostgreSQL filter/body regression brought the Node suite to 157 tests.
+
+### Filter dropdown flash follow-up on 17 December 2026
+
+The frame-sampling browser regressions were added first and both failed against the previous build: applying or clearing resynced the pending choices while Radix kept the list mounted for its exit animation, so a closing frame showed the reverted filter. Disabling only the exit animation on the filter popover content removes the flash while keeping the opening animation and all existing filter behaviour. After the change, `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, the production build, all 157 Node tests with no skips and all 25 Playwright Chrome scenarios passed.
 
 ## Earlier completed work
 
@@ -116,6 +120,7 @@ Selecting Published and pressing Escape left “Filters (1)” on the unfiltered
 
 - [x] In `app/admin/_components/blog/filters.tsx`, derive the badge from applied URL filters. Keep pending choices inside the popover and discard them on Escape or outside click. Apply commits the selection and resets pagination.
 - [x] Verify Escape, outside click, Apply, Reset, search and browser history. The badge, URL and rows must agree after each action.
+- [x] Follow-up: the filter dropdown no longer flashes resynced choices when applied or cleared. The pending choices resync in the same commit as the close, so the popover's exit animation is disabled on the filter content (`data-[state=closed]:animate-none!`) in both the blog and projects filters; the opening animation is unchanged. New browser regressions `the filter dropdown closes without flashing resynced choices when applied or cleared` and `the project filter dropdown closes without flashing resynced choices when applied or cleared` record each animation frame and failed before the change.
 
 ### Investigate interrupted responses
 
